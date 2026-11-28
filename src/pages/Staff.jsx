@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import mark from '../assets/logo-mark.webp'
+import sign from '../assets/logo-sign.webp'
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
@@ -34,6 +36,7 @@ function Login({ onDone }) {
   }
   return (
     <div className="login">
+      <img className="login-sign" src={sign} alt="Coastal Dream Cars" width="1320" height="440" />
       <form className="panel form" onSubmit={submit}>
         <h1 style={{ fontSize: '1.75rem' }}>Staff sign in</h1>
         {DEMO && <p className="notice warn small">Preview mode. Any email and password will sign you in, and changes stay in this browser.</p>}
@@ -443,7 +446,7 @@ export default function Staff() {
     <div className="staff">
       {DEMO && <div className="demo-flag">Preview mode: changes are saved in this browser only until the database is connected.</div>}
       <div className="staff-bar">
-        <Link to="/staff" className="wordmark">Coastal Dream Cars<span>Staff</span></Link>
+        <Link to="/staff" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Staff</span></div></Link>
         <nav>
           <Link to="/staff">Listings</Link>
           <Link to="/staff/messages">Messages</Link>

@@ -1,12 +1,17 @@
 import { Link, NavLink } from 'react-router-dom'
+import mark from '../assets/logo-mark.webp'
+import sign from '../assets/logo-sign.webp'
 import { SITE } from '../lib/site'
 
 export function Header({ over = false }) {
   return (
     <header className={`site-head ${over ? 'over' : ''}`}>
       <Link to="/" className="wordmark">
-        Coastal Dream Cars
-        <span>Wilmington, North Carolina</span>
+        <img src={mark} alt="" width="726" height="150" />
+        <div>
+          <b>Coastal Dream Cars</b>
+          <span>Wilmington, North Carolina</span>
+        </div>
       </Link>
       <nav className="site-nav" aria-label="Main">
         <NavLink to="/inventory" className="keep">Inventory</NavLink>
@@ -23,13 +28,16 @@ export function Header({ over = false }) {
 export function Footer() {
   return (
     <footer className="site-foot" id="visit">
+      <Link to="/" className="foot-sign">
+        <img src={sign} alt="Coastal Dream Cars Auto Sales, Wilmington, North Carolina" width="1320" height="440" loading="lazy" />
+      </Link>
       <div className="foot-grid">
         <div>
-          <h3>Coastal Dream Cars</h3>
+          <h3>The showroom</h3>
           <p>Rare, luxury and high-performance cars. We buy any car and source any car.</p>
         </div>
         <div>
-          <h3>Showroom</h3>
+          <h3>Visit</h3>
           <ul>
             <li>{SITE.street}</li>
             <li>{SITE.city}</li>

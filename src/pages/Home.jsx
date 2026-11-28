@@ -11,7 +11,8 @@ export default function Home() {
   const forSale = vehicles.filter((v) => v.status !== 'sold')
   // The hero is the best car on the lot that has a scan; failing that, the lead photo.
   const hero = forSale.find((v) => v.scan?.splat) ?? forSale.find((v) => v.featured) ?? forSale[0]
-  const rest = forSale.filter((v) => v !== hero).slice(0, 5)
+  const any3d = forSale.some((v) => v.scan?.splat)
+  const rest = forSale.filter((v) => v !== hero).slice(0, 6)
 
   return (
     <>
@@ -26,16 +27,17 @@ export default function Home() {
         </div>
         <div className="hero-shade" />
         <div className="hero-copy">
+          <span className="ruled">Auto sales</span>
           <h1>Drive what defines you.</h1>
           <div className="hero-row">
             <div style={{ display: 'grid', gap: '1.25rem' }}>
               <p>
                 Rare, luxury and high-performance cars in Wilmington, North Carolina.
-                Walk around each one in 3D before you make the trip.
+                {any3d ? ' Walk around our scanned cars in 3D before you make the trip.' : ' We buy any car and source any car.'}
               </p>
               <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <Link className="btn on-dark" to="/inventory">Browse inventory</Link>
-                <Link className="btn ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.6)' }} to="/sell">Sell your car</Link>
+                <Link className="btn ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.5)' }} to="/sell">Sell your car</Link>
               </div>
             </div>
             {hero && (
@@ -59,17 +61,17 @@ export default function Home() {
             <p className="quiet">Loading inventory.</p>
           ) : (
             <div className="lot">
-              {rest.map((v, i) => <Tile key={v.id} v={v} span={i === 0 ? 'lead' : ''} />)}
+              {rest.map((v) => <Tile key={v.id} v={v} />)}
             </div>
           )}
         </section>
 
-        <section className="section band-dark">
+        {any3d && <section className="section band-dark">
           <div className="wrap how">
             <div style={{ display: 'grid', gap: '1.25rem' }}>
               <h2>See the actual car, not a brochure.</h2>
               <p className="quiet">
-                Every walkthrough is built from a scan of the exact car on our lot. Nothing is rendered,
+                Each walkthrough is built from a scan of the exact car on our lot. Nothing is rendered,
                 retouched or borrowed from another listing.
               </p>
             </div>
@@ -88,7 +90,7 @@ export default function Home() {
               </div>
             </dl>
           </div>
-        </section>
+        </section>}
 
         <section className="section wrap">
           <div className="services">

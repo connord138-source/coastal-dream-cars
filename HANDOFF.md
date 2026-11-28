@@ -13,9 +13,9 @@ This repo is a working setup, not a finished design. The current look is a place
 
 ## Priorities, in order
 
-1. Rebrand to the dealership's real identity. Dark theme: near-black and charcoal base, neon aqua as the brand colour, red as a small accent, taken from the neon logo sign. Sample exact values from the real logo asset (ask Connor for it). It must look professional and hand-built, not AI-generated or templated. The current Base44 site is what this replaces.
-2. Verify listing photos load. They hotlink the old site's image host (`media.base44.com`) and have never been seen rendering. Then migrate them into the Supabase `photos` bucket so nothing depends on the old site.
-3. Wire up `.env`, create Connor's staff user, and test the staff flow end to end against the live database. It has never been tested against it.
+1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `brand/logo-original.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
+2. Verify listing photos load. They hotlink the old site's image host (`media.base44.com`); all 12 cover photos were seen loading on 2026-11-28. Still to do: migrate them into the Supabase `photos` bucket so nothing depends on the old site.
+3. `.env` is wired up locally (gitignored, URL and publishable key) and the public pages read the live database. Still to do: create Connor's staff user, and test the staff flow end to end against the live database. It has never been tested against it.
 4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
 5. Get one real scan live: Connor scans a car with Scaniverse and uploads the `.spz`. Tune the viewer on real data, including an in-cabin view.
 6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).
