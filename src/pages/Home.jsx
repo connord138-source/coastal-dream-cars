@@ -13,7 +13,7 @@ import { useVehicles } from '../lib/useVehicles'
 
 const HOLD = 7000 // ms each car stays on the hero
 
-function Hero({ cars, any3d }) {
+function Hero({ cars }) {
   const scanned = cars.find((v) => v.scan?.splat)
   const [at, setAt] = useState(0)
   const [gl, setGl] = useState(canStage)
@@ -52,57 +52,44 @@ function Hero({ cars, any3d }) {
       </div>
       <div className="hero-shade" />
       <div className="hero-copy">
-        <h1 aria-label="Drive what defines you.">
-          <span><i>Drive what</i></span>
-          <span><i>defines you.</i></span>
-        </h1>
-        <div className="hero-row">
-          <div className="hero-pitch">
-            <p>
-              Rare, luxury and high-performance cars in Wilmington, North Carolina.
-              {any3d ? ' Walk around our scanned cars in 3D before you make the trip.' : ' We buy any car and source any car.'}
-            </p>
-            <div className="btn-row">
-              <TLink className="btn light" to="/inventory">Browse inventory <Arrow /></TLink>
-              <TLink className="btn glass" to="/sell">Sell your car</TLink>
-            </div>
+        <div className="hero-pitch">
+          <h1 aria-label="Drive what defines you.">
+            <span><i>Drive what</i></span>
+            <span><i>defines you.</i></span>
+          </h1>
+          <div className="btn-row">
+            <TLink className="btn light" to="/inventory">Browse inventory <Arrow /></TLink>
+            <TLink className="btn glass" to="/sell">Sell your car</TLink>
           </div>
-          {car && (
-            <div className="hero-now">
-              <TLink className="hero-car" to={`/inventory/${car.slug}`} key={car.id}>
-                <span className="small">{car.scan?.sample ? 'Sample 3D model shown for' : car.scan?.splat ? 'You are looking at' : 'On the lot now'}</span>
-                <b>{title(car)}</b>
-                <span className="hero-price">{money(car.price)} <Arrow /></span>
-              </TLink>
-              {!scanned && n > 1 && (
-                <div className="hero-ticks" role="group" aria-label="Featured cars">
-                  {cars.map((v, i) => (
-                    <button key={v.id} className={i === at ? 'on' : i < at ? 'done' : ''} aria-label={`Show ${title(v)}`} aria-current={i === at} onClick={() => setAt(i)}>
-                      <i style={{ animationDuration: `${HOLD}ms`, animationPlayState: away ? 'paused' : 'running' }} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
+        {car && (
+          <div className="hero-now">
+            <TLink className="hero-car" to={`/inventory/${car.slug}`} key={car.id}>
+              <span className="small">{car.scan?.sample ? 'Sample 3D model shown for' : car.scan?.splat ? 'You are looking at' : 'On the lot now'}</span>
+              <b>{title(car)}</b>
+              <span className="hero-price">{money(car.price)} <Arrow /></span>
+            </TLink>
+            {!scanned && n > 1 && (
+              <div className="hero-ticks" role="group" aria-label="Featured cars">
+                {cars.map((v, i) => (
+                  <button key={v.id} className={i === at ? 'on' : i < at ? 'done' : ''} aria-label={`Show ${title(v)}`} aria-current={i === at} onClick={() => setAt(i)}>
+                    <i style={{ animationDuration: `${HOLD}ms`, animationPlayState: away ? 'paused' : 'running' }} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   )
 }
 
-/** The makes on the lot, in the sign's lettering. It slides sideways as the page scrolls. */
+/** The makes on the lot, as one quiet line under the hero. */
 function Makes({ vehicles }) {
-  const ref = useRef(null)
-  useScrollVar(ref)
   const makes = [...new Set(vehicles.map((v) => v.make))]
   if (makes.length < 3) return null
-  const run = makes.map((m) => <span key={m}>{m}</span>)
-  return (
-    <div className="makes" ref={ref} aria-hidden="true">
-      <div className="makes-run">{run}{run}</div>
-    </div>
-  )
+  return <ul className="makes" aria-label="Makes on the lot">{makes.map((m) => <li key={m}>{m}</li>)}</ul>
 }
 
 /** One car given the whole screen. The frame opens out to full width as it scrolls into place. */
@@ -143,8 +130,8 @@ export default function Home() {
 
   return (
     <>
-      <Header over />
-      <Hero cars={heroCars} any3d={any3d} />
+      <Header />
+      <Hero cars={heroCars} />
       <SideNav items={[['lot', 'On the lot'], ...(spot ? [['featured', 'Featured']] : []), ['services', 'Services'], ['visit', 'Visit']]} />
 
       <main>

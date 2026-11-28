@@ -57,7 +57,7 @@ button { cursor: pointer; }
 
 h1, h2, h3 { margin: 0; font-stretch: 125%; text-wrap: balance; }
 h1 { font-weight: 300; text-transform: uppercase; letter-spacing: 0.012em; line-height: 0.98; font-size: clamp(2.25rem, 6.4vw, 5.75rem); }
-h2 { font-weight: 500; letter-spacing: -0.035em; line-height: 1; font-size: clamp(2rem, 4.6vw, 4.25rem); }
+h2 { font-weight: 500; letter-spacing: -0.035em; line-height: 1.02; font-size: clamp(1.9rem, 3.8vw, 3.5rem); }
 h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 p { margin: 0; max-width: var(--measure); }
 .quiet { color: var(--muted); }
@@ -176,7 +176,7 @@ p { margin: 0; max-width: var(--measure); }
 @media (min-width: 1081px) { .menu { display: none; } }
 
 /* ---------- hero ---------- */
-.hero { position: relative; height: 100svh; min-height: 38rem; max-height: 72rem; display: grid; overflow: hidden; background: var(--bg); color: #fff; }
+.hero { position: relative; margin-top: var(--head); height: calc(100svh - var(--head)); min-height: 34rem; max-height: 68rem; display: grid; overflow: hidden; background: var(--bg); color: #fff; }
 .hero-media { position: absolute; inset: 0; }
 .hero-media .walk { width: 100%; height: 100%; }
 .hero-gl { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s ease; }
@@ -186,16 +186,16 @@ p { margin: 0; max-width: var(--measure); }
 .hero-slide img, .hero-slide .photo-missing { width: 100%; height: 100%; object-fit: cover; transform: scale(1.03); }
 .hero-slide.on img { animation: drift 9s var(--ease) both; }
 @keyframes drift { from { transform: scale(1.14); } to { transform: scale(1.03); } }
-.hero-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(7, 9, 12, 0.97) 0%, rgba(7, 9, 12, 0.6) 30%, rgba(7, 9, 12, 0.1) 58%, rgba(7, 9, 12, 0.1) 76%, rgba(7, 9, 12, 0.82) 100%); }
-.hero-copy { position: relative; align-self: end; padding: 0 var(--gutter) clamp(1.75rem, 4vw, 3.25rem); display: grid; gap: clamp(1.25rem, 2.5vw, 2rem); pointer-events: none; }
+.hero-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(7, 9, 12, 0.94) 0%, rgba(7, 9, 12, 0.62) 22%, rgba(7, 9, 12, 0) 52%); }
+.hero-copy { position: relative; align-self: end; padding: 0 var(--gutter) clamp(1.75rem, 3.5vw, 3rem); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.75rem 3rem; pointer-events: none; }
 .hero-copy a, .hero-copy button { pointer-events: auto; }
-.hero h1 { font-size: clamp(2.5rem, 8.2vw, 8rem); line-height: 0.98; }
+.hero h1 { font-size: clamp(1.9rem, 4vw, 3.75rem); line-height: 1; margin-bottom: clamp(1.25rem, 2vw, 1.75rem); }
 .hero h1 span { display: block; overflow: hidden; padding-bottom: 0.06em; }
 .hero h1 i { display: block; font-style: normal; animation: rise 1.1s var(--ease) 0.1s both; }
 .hero h1 span + span i { animation-delay: 0.2s; }
-.hero-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.75rem 3rem; padding-top: clamp(1.25rem, 2.5vw, 2rem); border-top: 1px solid rgba(255, 255, 255, 0.16); animation: fade-up 1s var(--ease) 0.45s both; }
-.hero-pitch { display: grid; gap: 1.25rem; }
-.hero-pitch p { font-size: clamp(1rem, 1.35vw, 1.2rem); max-width: 42ch; color: #cfd7e1; }
+.hero-pitch, .hero-now { animation: fade-up 1s var(--ease) 0.4s both; }
+.hero-pitch { display: grid; }
+
 .hero-now { display: grid; gap: 0.9rem; min-width: min(20rem, 100%); }
 .hero-car { display: grid; gap: 0.15rem; text-decoration: none; animation: fade-up 0.7s var(--ease) both; }
 .hero-car .small { color: #aab4c1; }
@@ -294,7 +294,7 @@ p { margin: 0; max-width: var(--measure); }
 .walk-help { position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); margin: 0; font-size: 0.875rem; color: #cfd7e1; background: rgba(7, 9, 12, 0.55); backdrop-filter: blur(10px); border-radius: 999px; padding: 0.4rem 1rem; white-space: nowrap; max-width: calc(100% - 2rem); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .walk-views ~ .walk-help { bottom: auto; top: 1.25rem; max-width: calc(100% - 24rem); }
 @media (hover: none) { .keys-only { display: none; } }
-.hero .walk-views { bottom: auto; top: calc(var(--head) + 1rem); left: var(--gutter); }
+.hero .walk-views { bottom: auto; top: 1rem; left: var(--gutter); }
 .hero .walk-full, .hero .walk-help { display: none; }
 
 /* ---------- vehicle page ---------- */
@@ -405,12 +405,12 @@ input[type='checkbox'] { accent-color: var(--neon); width: 1.05rem; height: 1.05
 .how dt { font-stretch: 125%; font-weight: 600; margin-bottom: 0.25rem; }
 .how dd { margin: 0; color: #b4bfcc; max-width: 52ch; }
 
-/* The makes on the lot, sliding with the scroll. */
-.makes { overflow: hidden; padding-top: clamp(3rem, 6vw, 5.5rem); }
-.makes-run { display: flex; width: max-content; transform: translateX(calc(var(--p, 0.3) * -30%)); will-change: transform; }
-.makes span { position: relative; padding-right: 1.1em; font-stretch: 125%; font-weight: 300; text-transform: uppercase; letter-spacing: 0.012em; line-height: 1; font-size: clamp(2.5rem, 7vw, 6.5rem); white-space: nowrap; color: #232b35; }
-.makes span:nth-child(3n + 1) { color: var(--text); }
-.makes span::after { content: ''; position: absolute; right: 0.48em; top: 50%; width: 0.13em; height: 0.13em; margin-top: -0.065em; border-radius: 50%; background: var(--neon); box-shadow: 0 0 12px var(--neon); }
+/* The makes on the lot, as one quiet line under the hero. */
+.makes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem clamp(1.25rem, 3vw, 2.75rem); margin: 0; padding: 1.4rem var(--gutter); list-style: none; border-bottom: 1px solid var(--line); }
+
+.makes li { font-stretch: 125%; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--muted); white-space: nowrap; }
+
+
 
 /* One car, full screen. --p comes from useScrollVar; without it the frame is simply full width. */
 .spot { --e: clamp(0, calc(var(--p, 1) * 2.6 - 0.25), 1); padding-bottom: var(--space); }
