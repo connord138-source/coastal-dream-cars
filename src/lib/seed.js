@@ -1,15 +1,12 @@
 // Current inventory, taken from coastaldreamcars.com on 2026-11-28.
-// Photos still live on the old site's image host; move them to Supabase
-// Storage (re-upload in the admin) before the old site is switched off.
+// Photos were copied from the old site into the Supabase `photos` bucket by
+// scripts/migrate_photos.py, at two sizes: <stock>/<name>.webp and <stock>/<name>-thumb.webp.
 
-const HOST = 'https://media.base44.com/images/public/6a53994fff9890d18b7307c9'
-const ORIGINAL = 'https://base44.app/api/apps/6a53994fff9890d18b7307c9/files/mp/public/6a53994fff9890d18b7307c9'
+const PHOTOS = 'https://hfcxjunrvhkcdspfmnpp.supabase.co/storage/v1/object/public/photos'
 
-const photo = (file) => {
+const photo = (stock, file) => {
   const stem = file.replace(/\.[^.]+$/, '')
-  const sized = (w, h) =>
-    `${HOST}/${file}/v1/fit/w_${w},h_${h},q_80,usm_0.66_1.00_0.01,enc_webp,quality_auto/${stem}.webp`
-  return { url: sized(1536, 960), thumb: sized(768, 480), fallback: `${ORIGINAL}/${file}` }
+  return { url: `${PHOTOS}/${stock}/${stem}.webp`, thumb: `${PHOTOS}/${stock}/${stem}-thumb.webp` }
 }
 
 const car = (c) => ({
@@ -22,7 +19,7 @@ const car = (c) => ({
   ...c,
   id: c.stock,
   slug: `${c.year}-${c.make}-${c.model}-${c.stock}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-  photos: c.photos.map(photo),
+  photos: c.photos.map((file) => photo(c.stock, file)),
 })
 
 export const SEED = [

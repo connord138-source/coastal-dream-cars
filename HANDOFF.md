@@ -7,7 +7,7 @@ This repo is a working setup, not a finished design. The current look is a place
 - Vite + React. Three.js + `@sparkjsdev/spark` for Gaussian-splat 3D walkthroughs.
 - Public pages: home, inventory, vehicle page, sell your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
 - `src/lib/store.js` is the only data layer. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` set it uses Supabase; without them it runs in preview mode from `src/lib/seed.js`, with edits kept in the browser.
-- Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. The schema in `supabase/migrations/0001_init.sql` is applied and 12 cars are seeded. Access is controlled by the `public.staff` table. No staff users exist yet.
+- Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. Both files in `supabase/migrations/` are applied and 12 cars are seeded. Access is controlled by the `public.staff` table.
 - `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
 - `VITE_PREVIEW=1` builds a self-contained preview (in-memory routing, test model attached to the first car). Do not use it for the real deploy.
 
@@ -24,8 +24,8 @@ This repo is a working setup, not a finished design. The current look is a place
 ## Priorities, in order
 
 1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `brand/logo-original.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
-2. Verify listing photos load. They hotlink the old site's image host (`media.base44.com`); all 12 cover photos were seen loading on 2026-11-28. Still to do: migrate them into the Supabase `photos` bucket so nothing depends on the old site.
-3. `.env` is wired up locally (gitignored, URL and publishable key) and the public pages read the live database. Still to do: create Connor's staff user, and test the staff flow end to end against the live database. It has never been tested against it.
+2. Done: all 112 listing photos are in the Supabase `photos` bucket at two sizes (224 files, 35 MB) and every listing points at them; nothing loads from the old site. `scripts/migrate_photos.py` did the copy. The full-size originals (about 5 MB each) were not copied and still live only on the old host.
+3. Done: `.env` is wired up locally (gitignored). The staff account is `team@coastaldreamcars.com`. The staff flow was run end to end against the live database on 2026-11-28: sign in, add a draft, upload a photo, publish, edit, shopper message arrives, delete, change password. Staff change their password at `/staff/account`.
 4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
 5. Get one real scan live: Connor scans a car with Scaniverse and uploads the `.spz`. Tune the viewer on real data, including an in-cabin view.
 6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).

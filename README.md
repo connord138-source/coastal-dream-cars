@@ -17,7 +17,7 @@ With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.j
 ## Connect the database
 
 1. Create a Supabase project.
-2. Run `supabase/migrations/0001_init.sql`, then `supabase/seed.sql`, in the SQL editor.
+2. Run the files in `supabase/migrations/` in order, then `supabase/seed.sql`, in the SQL editor.
 3. Create each employee under Authentication > Users, then add them to the staff list:
    `insert into public.staff (user_id, name) values ('<user id>', 'Name');`
 4. Copy `.env.example` to `.env` and fill in the project URL and publishable key.
@@ -42,6 +42,6 @@ The staff page also accepts the raw walkaround video and stores it privately wit
 
 ## Before launch
 
-- Listing photos still load from the old site's image host. Re-upload them through the staff page (or copy them into the `photos` bucket) before the old site is turned off.
+- The full-size original photos still live only on the old site's host. The site does not use them, but download them before the old site is turned off if you want to keep them.
 - Financing and detailing currently link to the phone number; wire them to the credit application and booking flow.
 - The Porsche 911 was listed as AWD in one place and rear-wheel drive in another on the old site; it is entered here as RWD (Carrera). Confirm.

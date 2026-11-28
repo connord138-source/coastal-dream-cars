@@ -6,7 +6,7 @@ import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
 import {
-  DEMO, deleteVehicle, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
+  changePassword, DEMO, deleteVehicle, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
   saveVehicle, signIn, signOut, title, uploadFile,
 } from '../lib/store'
 
@@ -437,6 +437,39 @@ function Editor() {
 
 /* ---------- shell ---------- */
 
+/* ---------- account ---------- */
+
+function Account({ email }) {
+  const [state, setState] = useState(null) // null | 'busy' | 'done' | an error message
+  const submit = async (e) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    if (f.get('password') !== f.get('again')) return setState('The two passwords do not match.')
+    setState('busy')
+    try {
+      await changePassword(f.get('password'))
+      form.reset()
+      setState('done')
+    } catch (err) {
+      setState(err.message || 'The password was not changed. Try again.')
+    }
+  }
+  return (
+    <>
+      <h1>Account</h1>
+      <form className="panel form" style={{ maxWidth: '28rem', marginTop: '1.5rem' }} onSubmit={submit}>
+        <p className="small quiet">Signed in as {email}</p>
+        <label className="field"><span>New password</span><input name="password" type="password" autoComplete="new-password" minLength={8} required /><small>At least 8 characters.</small></label>
+        <label className="field"><span>New password again</span><input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>
+        {state === 'done' && <p className="notice" role="status">Password changed. Use it the next time you sign in.</p>}
+        {state && state !== 'done' && state !== 'busy' && <p className="notice err" role="alert">{state}</p>}
+        <div><button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Saving' : 'Change password'}</button></div>
+      </form>
+    </>
+  )
+}
+
 export default function Staff() {
   const [session, setSession] = useState(undefined)
   useEffect(() => { getSession().then(setSession) }, [])
@@ -450,6 +483,7 @@ export default function Staff() {
         <nav>
           <Link to="/staff">Listings</Link>
           <Link to="/staff/messages">Messages</Link>
+          <Link to="/staff/account">Account</Link>
           <Link to="/">View site</Link>
           <button className="btn sm on-dark" onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
         </nav>
@@ -458,6 +492,7 @@ export default function Staff() {
         <Routes>
           <Route index element={<Listings />} />
           <Route path="messages" element={<Inquiries />} />
+          <Route path="account" element={<Account email={session.email} />} />
           <Route path=":id" element={<Editor />} />
         </Routes>
       </div>

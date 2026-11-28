@@ -173,6 +173,12 @@ export async function signIn(email, password) {
   return { email: data.user.email }
 }
 
+export async function changePassword(password) {
+  if (DEMO) return
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
+}
+
 export async function signOut() {
   if (DEMO) {
     try { sessionStorage.removeItem('cdc.staff') } catch { /* ignore */ }
