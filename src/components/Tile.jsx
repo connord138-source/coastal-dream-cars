@@ -5,6 +5,16 @@ import { miles, money, title } from '../lib/store'
 
 const FLIP = 5 // how many photos a card flips through under the cursor
 
+/** Placeholder with a card's shape, shown while inventory loads. */
+export function TileGhost() {
+  return (
+    <div className="card ghost" aria-hidden="true">
+      <div className="card-media" />
+      <div className="ghost-line" /><div className="ghost-line short" />
+    </div>
+  )
+}
+
 export default function Tile({ v }) {
   const photos = (v.photos ?? []).slice(0, FLIP)
   const [armed, setArmed] = useState(false) // extra photos are only fetched once the card is hovered

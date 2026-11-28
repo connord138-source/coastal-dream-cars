@@ -1,34 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Footer, Header, Visit } from '../components/Chrome'
+import HeroStage, { canStage } from '../components/HeroStage'
 import Photo from '../components/Photo'
 import Rail from '../components/Rail'
-import Tile from '../components/Tile'
+import SideNav from '../components/SideNav'
+import Switcher from '../components/Switcher'
+import Tile, { TileGhost } from '../components/Tile'
 import Walkthrough from '../components/Walk3D'
-import { Arrow, reducedMotion, Reveal, TLink } from '../lib/motion'
-import { SITE } from '../lib/site'
-import { money, title } from '../lib/store'
+import { Arrow, reducedMotion, Reveal, TLink, useScrollVar } from '../lib/motion'
+import { miles, money, title } from '../lib/store'
 import { useVehicles } from '../lib/useVehicles'
 
-const HOLD = 6500 // ms each car stays on the hero
+const HOLD = 7000 // ms each car stays on the hero
 
 function Hero({ cars, any3d }) {
   const scanned = cars.find((v) => v.scan?.splat)
   const [at, setAt] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [gl, setGl] = useState(canStage)
+  const [away, setAway] = useState(false)
   const n = cars.length
   const car = scanned ?? cars[at % Math.max(n, 1)]
+  const photos = useMemo(() => cars.map((v) => v.photos?.[0]?.url ?? v.photos?.[0]).filter((u) => typeof u === 'string' && !u.startsWith('local:')), [cars])
+  const stage = gl && !scanned && photos.length === n && n > 0
 
+  // The slideshow rests while the tab is in the background.
   useEffect(() => {
-    if (scanned || n < 2 || paused || reducedMotion()) return
+    const on = () => setAway(document.hidden)
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [])
+  useEffect(() => {
+    if (scanned || n < 2 || away || reducedMotion()) return
     const t = setTimeout(() => setAt((i) => (i + 1) % n), HOLD)
     return () => clearTimeout(t)
-  }, [at, n, paused, scanned])
+  }, [at, n, away, scanned])
 
   return (
-    <section className="hero" onPointerEnter={(e) => e.pointerType === 'mouse' && setPaused(true)} onPointerLeave={() => setPaused(false)}>
+    <section className="hero">
       <div className="hero-media">
         {scanned ? (
           <Walkthrough scan={scanned.scan} />
+        ) : stage ? (
+          <HeroStage photos={photos} at={at % n} label={car ? title(car) : ''} onFail={() => setGl(false)} />
         ) : (
           cars.map((v, i) => (
             <div key={v.id} className={`hero-slide ${i === at ? 'on' : ''}`}>
@@ -65,7 +78,7 @@ function Hero({ cars, any3d }) {
                 <div className="hero-ticks" role="group" aria-label="Featured cars">
                   {cars.map((v, i) => (
                     <button key={v.id} className={i === at ? 'on' : i < at ? 'done' : ''} aria-label={`Show ${title(v)}`} aria-current={i === at} onClick={() => setAt(i)}>
-                      <i style={{ animationDuration: `${HOLD}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
+                      <i style={{ animationDuration: `${HOLD}ms`, animationPlayState: away ? 'paused' : 'running' }} />
                     </button>
                   ))}
                 </div>
@@ -78,12 +91,53 @@ function Hero({ cars, any3d }) {
   )
 }
 
+/** The makes on the lot, in the sign's lettering. It slides sideways as the page scrolls. */
+function Makes({ vehicles }) {
+  const ref = useRef(null)
+  useScrollVar(ref)
+  const makes = [...new Set(vehicles.map((v) => v.make))]
+  if (makes.length < 3) return null
+  const run = makes.map((m) => <span key={m}>{m}</span>)
+  return (
+    <div className="makes" ref={ref} aria-hidden="true">
+      <div className="makes-run">{run}{run}</div>
+    </div>
+  )
+}
+
+/** One car given the whole screen. The frame opens out to full width as it scrolls into place. */
+function Spotlight({ v }) {
+  const ref = useRef(null)
+  useScrollVar(ref)
+  const facts = [miles(v.mileage), v.engine, v.exterior].filter(Boolean)
+  return (
+    <section className="spot" id="featured" ref={ref}>
+      <TLink className="spot-frame" to={`/inventory/${v.slug}`}>
+        <Photo photo={v.photos?.[1] ?? v.photos?.[0]} alt={`${title(v)}, ${v.exterior}`} />
+        <div className="spot-shade" />
+        <div className="spot-copy">
+          <div>
+            <p className="spot-make">{v.year} {v.make}</p>
+            <h2>{[v.model, v.trim].filter(Boolean).join(' ')}</h2>
+          </div>
+          <div className="spot-side">
+            <ul>{facts.map((f) => <li key={f}>{f}</li>)}</ul>
+            <span className="btn light">{money(v.price)} <Arrow /></span>
+          </div>
+        </div>
+      </TLink>
+    </section>
+  )
+}
+
 export default function Home() {
   const { vehicles, loading } = useVehicles()
   const forSale = vehicles.filter((v) => v.status !== 'sold')
   const any3d = forSale.some((v) => v.scan?.splat)
   const featured = forSale.filter((v) => v.featured)
-  const heroCars = (featured.length ? featured : forSale).slice(0, 5)
+  const heroCars = useMemo(() => (featured.length ? featured : forSale).slice(0, 5), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The spotlight takes a car the hero does not open on.
+  const spot = heroCars[1] ?? forSale[1]
 
   useEffect(() => { document.title = 'Coastal Dream Cars | Wilmington, NC' }, [])
 
@@ -91,23 +145,26 @@ export default function Home() {
     <>
       <Header over />
       <Hero cars={heroCars} any3d={any3d} />
+      <SideNav items={[['lot', 'On the lot'], ...(spot ? [['featured', 'Featured']] : []), ['services', 'Services'], ['visit', 'Visit']]} />
 
       <main>
-        <section className="section lot-section">
+        <Makes vehicles={forSale} />
+
+        <section className="section lot-section" id="lot">
           <Reveal className="section-head wrap">
             <h2>On the lot</h2>
             <TLink className="more" to="/inventory">All {forSale.length || ''} cars <Arrow /></TLink>
           </Reveal>
-          {loading ? (
-            <p className="quiet wrap">Loading inventory.</p>
-          ) : (
-            <Reveal delay={80}>
-              <Rail label="Cars on the lot">
-                {forSale.map((v) => <Tile key={v.id} v={v} />)}
-              </Rail>
-            </Reveal>
-          )}
+          <Reveal delay={80}>
+            <Rail label="Cars on the lot">
+              {loading
+                ? [0, 1, 2, 3].map((i) => <TileGhost key={i} />)
+                : forSale.map((v) => <Tile key={v.id} v={v} />)}
+            </Rail>
+          </Reveal>
         </section>
+
+        {spot && <Spotlight v={spot} />}
 
         {any3d && (
           <section className="section wrap how">
@@ -135,27 +192,7 @@ export default function Home() {
           </section>
         )}
 
-        <section className="section wrap">
-          <Reveal as="h2" className="rows-head">More than a showroom</Reveal>
-          <div className="rows">
-            <Reveal as={TLink} to="/sell" className="row">
-              <h3>Sell or consign</h3>
-              <p>We buy any car. Send the VIN, mileage and a few photos and we will come back with a number.</p>
-              <span className="row-go">Get an offer <Arrow /></span>
-            </Reveal>
-            <Reveal as="a" id="financing" href={`tel:${SITE.tel}`} className="row" delay={60}>
-              <h3>Financing</h3>
-              <p>Lenders who understand exotic and high-value cars. Apply before you visit so the paperwork is done when you arrive.</p>
-              <span className="row-go">Call to get pre-approved <Arrow /></span>
-            </Reveal>
-            <Reveal as="a" id="detailing" href={`tel:${SITE.tel}`} className="row" delay={120}>
-              <h3>Fast Finish Detailing</h3>
-              <p>The detailers who prepare our inventory also work on customer cars: paint correction, ceramic coating and paint protection film.</p>
-              <span className="row-go">Schedule a detail <Arrow /></span>
-            </Reveal>
-          </div>
-        </section>
-
+        <Switcher />
         <Visit />
       </main>
       <Footer />

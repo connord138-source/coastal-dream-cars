@@ -101,6 +101,51 @@ export function Reveal({ as: Tag = 'div', className = '', delay = 0, children, .
   )
 }
 
+/**
+ * Writes how far an element has travelled through the viewport to `--p` on it:
+ * 0 as its top reaches the bottom of the screen, 1 as its bottom leaves the top.
+ * CSS does the rest. Idle while the element is off screen.
+ */
+export function useScrollVar(ref) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el || reducedMotion()) return
+    let frame = 0
+    let live = false
+    const write = () => {
+      frame = 0
+      const r = el.getBoundingClientRect()
+      const p = (window.innerHeight - r.top) / (window.innerHeight + r.height)
+      el.style.setProperty('--p', Math.max(0, Math.min(1, p)).toFixed(4))
+    }
+    const onScroll = () => { if (live && !frame) frame = requestAnimationFrame(write) }
+    const io = new IntersectionObserver(([e]) => { live = e.isIntersecting; onScroll() }, { rootMargin: '10% 0px' })
+    io.observe(el)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => { io.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
+  }, [ref])
+}
+
+/** A hairline across the top of the screen that fills as the page is read. */
+export function ScrollProgress() {
+  const bar = useRef(null)
+  useEffect(() => {
+    let frame = 0
+    const write = () => {
+      frame = 0
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      bar.current.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`
+    }
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(write) }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
+  }, [])
+  return <div className="progress" aria-hidden="true"><i ref={bar} /></div>
+}
+
 export function Arrow({ dir = 'right' }) {
   return (
     <svg className={`arrow ${dir}`} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">

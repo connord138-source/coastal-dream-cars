@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { glideTo, jumpTo, routeSettled, startSmoothScroll } from './lib/motion'
+import { glideTo, jumpTo, routeSettled, ScrollProgress, startSmoothScroll } from './lib/motion'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
 import Vehicle from './pages/Vehicle'
@@ -33,6 +33,7 @@ export default function App() {
   return (
     <>
       <ScrollTop />
+      {!staff && <ScrollProgress />}
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Home />} />

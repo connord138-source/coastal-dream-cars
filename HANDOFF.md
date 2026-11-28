@@ -16,6 +16,9 @@ This repo is a working setup, not a finished design. The current look is a place
 - `src/lib/motion.jsx` holds all of it: smooth wheel scrolling (Lenis, off for `/staff` and for reduced-motion users), `TLink` (a link that runs a browser view transition, so a car's photo travels from its card to the vehicle page), `withTransition` (inventory grid reflows on filter and sort), and `Reveal` (fade up on scroll).
 - Each car photo carries `view-transition-name: car-<slug>`. A slug must appear once per page or the transition is skipped, so do not show the same car twice in card form on one page.
 - Cards flip through a car's first five photos under the cursor. The extra photos are fetched only after the first hover.
+- The home hero is a WebGL scene (`src/components/HeroStage.jsx`, plain WebGL, no library): featured cars as textures with a shader wipe, slow push-in and cursor parallax. It caps pixel ratio at 1.5, stops drawing off screen or in a background tab, and falls back to the CSS slideshow when WebGL is missing, fails, or the visitor prefers reduced motion. Photos must be served with CORS headers; the old host and Supabase Storage both do.
+- `useScrollVar` writes an element's scroll progress to `--p` for CSS to use (makes strip, spotlight). `ScrollProgress` is the line across the top. `SideNav` is the home page's section markers.
+- Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
 - `useVehicles` caches the last inventory fetch so page changes render at once.
 
 ## Priorities, in order

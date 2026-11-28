@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Footer, Header } from '../components/Chrome'
-import Tile from '../components/Tile'
+import Tile, { TileGhost } from '../components/Tile'
 import { withTransition } from '../lib/motion'
 import { SITE } from '../lib/site'
 import { title } from '../lib/store'
@@ -58,11 +58,11 @@ export default function Inventory() {
           </div>
         </div>
         {error && <p className="notice err">Inventory could not be loaded. Call us at {SITE.phone} and we will tell you what is on the lot.</p>}
-        {loading && <p className="quiet">Loading inventory.</p>}
         {!loading && !error && shown.length === 0 && (
           <p className="notice">No cars match. <button className="link" onClick={clear}>Show the whole lot</button></p>
         )}
-        <div className="grid">
+        <div className="grid" aria-busy={loading}>
+          {loading && [0, 1, 2, 3, 4, 5].map((i) => <TileGhost key={i} />)}
           {shown.map((v) => <Tile key={v.id} v={v} />)}
         </div>
       </main>
