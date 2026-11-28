@@ -29,12 +29,13 @@ void main(){
   // The wipe travels right to left with an uneven, slightly liquid edge.
   float n = noise(uv * vec2(2.5, 5.) + time * .15);
   float edge = (1. - uv.x) * .75 + n * .25;
-  float f = smoothstep(edge - .22, edge + .02, mixv * 1.27 - .02);
+  // Mapped so the wipe is fully off screen at rest (0) and fully across at the end (1).
+  float f = smoothstep(edge - .22, edge + .02, mixv * 1.3 - .25);
   float band = f * (1. - f) * 4.;
-  vec2 ua = cover(uv, sa, 1.06 + za * .07) + drift + vec2(band * .05, 0.);
+  vec2 ua = cover(uv, sa, 1.06 + za * .07) + drift + vec2(band * .03, 0.);
   vec2 ub = cover(uv, sb, 1.06 + zb * .07) + drift - vec2((1. - f) * .06, 0.);
   // Split the colour channels a touch inside the moving band.
-  float sp = band * .004;
+  float sp = band * .002;
   vec3 a = vec3(texture2D(ta, ua + vec2(sp, 0.)).r, texture2D(ta, ua).g, texture2D(ta, ua - vec2(sp, 0.)).b);
   vec3 b = vec3(texture2D(tb, ub + vec2(sp, 0.)).r, texture2D(tb, ub).g, texture2D(tb, ub - vec2(sp, 0.)).b);
   vec3 col = mix(a, b, f);
