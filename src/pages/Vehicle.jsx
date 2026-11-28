@@ -1,37 +1,58 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { Footer, Header } from '../components/Chrome'
 import Photo from '../components/Photo'
+import Rail from '../components/Rail'
+import Tile from '../components/Tile'
 import Walkthrough from '../components/Walk3D'
+import { Arrow, glideTo, Reveal, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
 import { miles, money, sendInquiry, title } from '../lib/store'
-import { useVehicle } from '../lib/useVehicles'
+import { useVehicle, useVehicles } from '../lib/useVehicles'
 
 function Gallery({ photos, alt }) {
   const track = useRef(null)
+  const thumbs = useRef(null)
   const [i, setI] = useState(0)
   const go = (n) => {
+    const el = track.current
     const next = Math.max(0, Math.min(photos.length - 1, n))
-    track.current.children[next]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' })
   }
   const onScroll = () => {
     const el = track.current
     setI(Math.round(el.scrollLeft / el.clientWidth))
   }
+  // Keep the current thumbnail in view without moving the page.
+  useEffect(() => {
+    const strip = thumbs.current
+    const t = strip?.children[i]
+    if (t) strip.scrollTo({ left: t.offsetLeft - strip.clientWidth / 2 + t.clientWidth / 2, behavior: 'smooth' })
+  }, [i])
+
+  if (!photos.length) return <div className="gallery"><div className="photo-missing"><span>Photos coming soon</span></div></div>
   return (
-    <div
-      className="gallery"
-      onKeyDown={(e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1) }}
-    >
+    <div className="gallery" onKeyDown={(e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1) }}>
       <div className="gallery-track" ref={track} onScroll={onScroll} tabIndex={0} aria-label="Photos">
         {photos.map((p, n) => (
-          <figure key={n}><Photo photo={p} alt={`${alt}, photo ${n + 1}`} loading={n < 2 ? 'eager' : 'lazy'} /></figure>
+          <figure key={n}>
+            {/* A soft copy of the photo fills the frame behind it, so tall and wide shots both sit well. */}
+            <Photo photo={p} size="thumb" alt="" className="backdrop" loading={n < 2 ? 'eager' : 'lazy'} />
+            <Photo photo={p} alt={`${alt}, photo ${n + 1}`} loading={n < 2 ? 'eager' : 'lazy'} />
+          </figure>
         ))}
       </div>
       <div className="gallery-nav">
-        <span>{i + 1} of {photos.length}</span>
-        <button className="walk-full" style={{ position: 'static' }} onClick={() => go(i - 1)} disabled={i === 0}>Previous</button>
-        <button className="walk-full" style={{ position: 'static' }} onClick={() => go(i + 1)} disabled={i === photos.length - 1}>Next</button>
+        <span>{String(i + 1).padStart(2, '0')} / {String(photos.length).padStart(2, '0')}</span>
+        <button className="round" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous photo"><Arrow dir="left" /></button>
+        <button className="round" onClick={() => go(i + 1)} disabled={i === photos.length - 1} aria-label="Next photo"><Arrow /></button>
+      </div>
+      <div className="thumbs" ref={thumbs}>
+        {photos.map((p, n) => (
+          <button key={n} className={n === i ? 'on' : ''} onClick={() => go(n)} aria-label={`Photo ${n + 1}`} aria-current={n === i}>
+            <Photo photo={p} size="thumb" alt="" />
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -67,7 +88,7 @@ function Inquiry({ v }) {
         <textarea name="message" defaultValue={`Is the ${title(v)} still available?`} />
       </label>
       {error && <p className="notice err">{error}</p>}
-      <button className="btn" disabled={busy}>{busy ? 'Sending' : 'Send message'}</button>
+      <button className="btn" disabled={busy}>{busy ? 'Sending' : <>Send message <Arrow /></>}</button>
     </form>
   )
 }
@@ -75,89 +96,137 @@ function Inquiry({ v }) {
 export default function Vehicle() {
   const { slug } = useParams()
   const { vehicle: v, loading } = useVehicle(slug)
+  const { vehicles } = useVehicles()
   const has3d = !!v?.scan?.splat
-  const [tab, setTab] = useState('walk')
-  useEffect(() => { setTab(has3d ? 'walk' : 'photos') }, [has3d, slug])
+  const [tab, setTab] = useState(null)
+  const view = tab ?? (has3d ? 'walk' : 'photos')
+  const ask = useRef(null)
+  const head = useRef(null)
+  const [pinned, setPinned] = useState(false)
 
-  if (loading) return (<><Header /><main className="wrap section"><p className="quiet">Loading.</p></main></>)
+  useEffect(() => { setTab(null) }, [slug])
+  useEffect(() => { if (v) document.title = `${title(v)} | Coastal Dream Cars` }, [v])
+  // The price bar appears once the heading has scrolled away.
+  useEffect(() => {
+    const el = head.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => setPinned(!e.isIntersecting && e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [v])
+
+  if (loading) return (<><Header /><main className="page wrap"><p className="quiet">Loading.</p></main></>)
   if (!v) {
     return (
       <>
         <Header />
-        <main className="wrap section" style={{ display: 'grid', gap: '1.25rem' }}>
-          <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>That car is no longer listed.</h1>
+        <main className="page wrap gone">
+          <h1>That car is no longer listed.</h1>
           <p>It may have sold. The rest of the lot is on the inventory page.</p>
-          <div><Link className="btn" to="/inventory">Browse inventory</Link></div>
+          <div><TLink className="btn" to="/inventory">Browse inventory <Arrow /></TLink></div>
         </main>
         <Footer />
       </>
     )
   }
 
+  const facts = [['Mileage', miles(v.mileage)], ['Engine', v.engine], ['Transmission', v.transmission], ['Drivetrain', v.drivetrain]].filter(([, val]) => val)
   const specs = [
-    ['Mileage', miles(v.mileage)], ['Exterior', v.exterior], ['Interior', v.interior], ['Engine', v.engine],
-    ['Transmission', v.transmission], ['Drivetrain', v.drivetrain], ['Fuel', v.fuel], ['Body', v.body],
+    ['Exterior', v.exterior], ['Interior', v.interior], ['Fuel', v.fuel], ['Body', v.body],
     ['VIN', v.vin], ['Stock number', v.stock],
   ].filter(([, val]) => val)
+  const others = vehicles.filter((o) => o.id !== v.id && o.status !== 'sold')
+  const state = v.status === 'sold' ? 'Sold' : v.status === 'pending' ? 'Sale pending' : null
 
   return (
     <>
       <Header />
-      <section className="stage" aria-label={`${title(v)} viewer`}>
-        <div className="stage-frame">
-          {tab === 'walk' && has3d ? <Walkthrough scan={v.scan} /> : <Gallery photos={v.photos ?? []} alt={title(v)} />}
-        </div>
-        <div className="stage-tabs" role="tablist">
-          {has3d && <button role="tab" aria-selected={tab === 'walk'} onClick={() => setTab('walk')}>3D walkthrough</button>}
-          <button role="tab" aria-selected={tab === 'photos'} onClick={() => setTab('photos')}>Photos ({v.photos?.length ?? 0})</button>
-          {has3d && v.scan.note && <span className="stage-note">{v.scan.note}</span>}
-        </div>
-      </section>
-
-      <main className="wrap">
-        <div className="vdp-head">
-          <div>
-            <p className="quiet">{[v.status === 'sold' ? 'Sold' : v.status === 'pending' ? 'Sale pending' : null, v.exterior && `${v.exterior} over ${v.interior}`].filter(Boolean).join(', ')}</p>
-            <h1>{title(v)}</h1>
-          </div>
-          <div className="vdp-price">
-            {v.was_price > v.price && <s className="quiet">{money(v.was_price)}</s>}
-            <strong>{money(v.price)}</strong>
-            <span className="quiet small">plus ${SITE.docFee} doc fee, tax, tag and title</span>
-          </div>
+      <main className="page vdp">
+        <div className="wrap">
+          <TLink className="back" to="/inventory"><Arrow dir="left" /> Inventory</TLink>
         </div>
 
-        <div className="vdp-body">
-          <div>
-            {v.description && (
-              <section>
-                <p style={{ fontSize: '1.1875rem' }}>{v.description}</p>
-              </section>
-            )}
-            <section>
-              <h2>Specifications</h2>
-              <dl className="sticker">
-                {specs.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
-              </dl>
-            </section>
-            {v.features?.length > 0 && (
-              <section>
-                <h2>Equipment and history</h2>
-                <ul className="features">{v.features.map((f) => <li key={f}>{f}</li>)}</ul>
-              </section>
+        <section className="stage wrap" aria-label={`${title(v)} viewer`}>
+          <div className="stage-frame" style={{ viewTransitionName: `car-${v.slug}` }}>
+            {view === 'walk' && has3d ? <Walkthrough scan={v.scan} /> : <Gallery photos={v.photos ?? []} alt={title(v)} />}
+            {has3d && (
+              <div className="stage-tabs" role="tablist">
+                <button role="tab" aria-selected={view === 'walk'} onClick={() => setTab('walk')}>3D walkthrough</button>
+                <button role="tab" aria-selected={view === 'photos'} onClick={() => setTab('photos')}>Photos</button>
+              </div>
             )}
           </div>
-          <aside>
-            <div className="panel sticky" style={{ display: 'grid', gap: '1.25rem' }}>
-              <h2 style={{ margin: 0 }}>Ask about this car</h2>
-              <p className="small quiet">
-                Call <a href={`tel:${SITE.tel}`}>{SITE.phone}</a> or send a note. We can ship anywhere in the country.
-              </p>
-              <Inquiry v={v} />
+          {has3d && v.scan.note && <p className="stage-note">{v.scan.note}</p>}
+        </section>
+
+        <div className="wrap">
+          <div className="vdp-head" ref={head}>
+            <div>
+              <p className="vdp-make">{v.year} {v.make}{state && <span className="state">{state}</span>}</p>
+              <h1>{[v.model, v.trim].filter(Boolean).join(' ')}</h1>
             </div>
-          </aside>
+            <div className="vdp-price">
+              {v.was_price > v.price && <s>{money(v.was_price)}</s>}
+              <strong>{money(v.price)}</strong>
+              <span className="quiet small">plus ${SITE.docFee} doc fee, tax, tag and title</span>
+            </div>
+          </div>
+
+          {facts.length > 0 && (
+            <Reveal as="dl" className="facts">
+              {facts.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
+            </Reveal>
+          )}
+
+          <div className="vdp-body">
+            <div>
+              {v.description && <Reveal as="p" className="vdp-lede">{v.description}</Reveal>}
+              <Reveal as="section">
+                <h2>Details</h2>
+                <dl className="sticker">
+                  {specs.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
+                </dl>
+              </Reveal>
+              {v.features?.length > 0 && (
+                <Reveal as="section">
+                  <h2>Equipment and history</h2>
+                  <ul className="features">{v.features.map((f) => <li key={f}>{f}</li>)}</ul>
+                </Reveal>
+              )}
+            </div>
+            <aside ref={ask}>
+              <div className="panel sticky">
+                <h2>Ask about this car</h2>
+                <p className="small quiet">
+                  Call <a href={`tel:${SITE.tel}`}>{SITE.phone}</a> or send a note. We can ship anywhere in the country.
+                </p>
+                <Inquiry v={v} key={v.id} />
+              </div>
+            </aside>
+          </div>
         </div>
+
+        {others.length > 0 && (
+          <section className="section lot-section">
+            <Reveal className="section-head wrap">
+              <h2>Also on the lot</h2>
+              <TLink className="more" to="/inventory">All cars <Arrow /></TLink>
+            </Reveal>
+            <Rail label="Other cars on the lot">
+              {others.map((o) => <Tile key={o.id} v={o} />)}
+            </Rail>
+          </section>
+        )}
       </main>
+
+      <div className={`buybar ${pinned ? 'on' : ''}`} inert={!pinned}>
+        <div>
+          <b>{title(v)}</b>
+          <span>{money(v.price)}</span>
+        </div>
+        <a className="btn ghost sm" href={`tel:${SITE.tel}`}>Call</a>
+        <button className="btn sm" onClick={() => glideTo(ask.current)}>Ask about this car</button>
+      </div>
       <Footer />
     </>
   )

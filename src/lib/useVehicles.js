@@ -1,26 +1,33 @@
 import { useEffect, useState } from 'react'
 import { getVehicle, listVehicles } from './store'
 
-export function useVehicles(opts) {
-  const [state, setState] = useState({ vehicles: [], loading: true, error: null })
+// The last inventory fetched, so moving between pages shows cars at once and
+// refreshes them in the background.
+const cache = { list: null }
+const cached = (slug) => cache.list?.find((v) => v.slug === slug) ?? null
+
+export function useVehicles() {
+  const [state, setState] = useState(() => ({ vehicles: cache.list ?? [], loading: !cache.list, error: null }))
   useEffect(() => {
     let live = true
-    listVehicles(opts)
-      .then((vehicles) => live && setState({ vehicles, loading: false, error: null }))
-      .catch((error) => live && setState({ vehicles: [], loading: false, error }))
+    listVehicles()
+      .then((vehicles) => { cache.list = vehicles; if (live) setState({ vehicles, loading: false, error: null }) })
+      .catch((error) => live && setState((s) => (s.vehicles.length ? s : { vehicles: [], loading: false, error })))
     return () => { live = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return state
 }
 
 export function useVehicle(slug) {
-  const [state, setState] = useState({ vehicle: null, loading: true })
+  const [state, setState] = useState({ slug: null, vehicle: null, loading: true })
   useEffect(() => {
     let live = true
-    setState({ vehicle: null, loading: true })
-    getVehicle(slug).then((vehicle) => live && setState({ vehicle, loading: false }))
+    getVehicle(slug)
+      .then((vehicle) => live && setState({ slug, vehicle, loading: false }))
+      .catch(() => live && setState({ slug, vehicle: cached(slug), loading: false }))
     return () => { live = false }
   }, [slug])
-  return state
+  if (state.slug === slug) return state
+  const hit = cached(slug)
+  return { vehicle: hit, loading: !hit }
 }

@@ -11,6 +11,13 @@ This repo is a working setup, not a finished design. The current look is a place
 - `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
 - `VITE_PREVIEW=1` builds a self-contained preview (in-memory routing, test model attached to the first car). Do not use it for the real deploy.
 
+## How the public site moves
+
+- `src/lib/motion.jsx` holds all of it: smooth wheel scrolling (Lenis, off for `/staff` and for reduced-motion users), `TLink` (a link that runs a browser view transition, so a car's photo travels from its card to the vehicle page), `withTransition` (inventory grid reflows on filter and sort), and `Reveal` (fade up on scroll).
+- Each car photo carries `view-transition-name: car-<slug>`. A slug must appear once per page or the transition is skipped, so do not show the same car twice in card form on one page.
+- Cards flip through a car's first five photos under the cursor. The extra photos are fetched only after the first hover.
+- `useVehicles` caches the last inventory fetch so page changes render at once.
+
 ## Priorities, in order
 
 1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `brand/logo-original.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.

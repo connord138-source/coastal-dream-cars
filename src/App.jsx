@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { glideTo, jumpTo, routeSettled, startSmoothScroll } from './lib/motion'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
 import Vehicle from './pages/Vehicle'
@@ -10,15 +11,25 @@ const Staff = lazy(() => import('./pages/Staff'))
 
 function ScrollTop() {
   const { pathname, hash } = useLocation()
+  useLayoutEffect(() => {
+    if (!hash) jumpTo(0)
+    routeSettled()
+  }, [pathname, hash])
   useEffect(() => {
-    const target = hash && document.getElementById(hash.slice(1))
-    if (target) target.scrollIntoView()
-    else window.scrollTo(0, 0)
+    if (!hash) return
+    // The target may still be rendering (inventory loads first), so give it a moment.
+    const t = setTimeout(() => {
+      const target = document.getElementById(hash.slice(1))
+      if (target) glideTo(target)
+    }, 250)
+    return () => clearTimeout(t)
   }, [pathname, hash])
   return null
 }
 
 export default function App() {
+  const staff = useLocation().pathname.startsWith('/staff')
+  useEffect(() => (staff ? undefined : startSmoothScroll()), [staff])
   return (
     <>
       <ScrollTop />
