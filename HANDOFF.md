@@ -13,15 +13,16 @@ This repo is a working setup, not a finished design. The current look is a place
 
 ## How the public site moves
 
-The approach follows the Scrolltide AI Studio skill (github.com/scrolltide/ai-studio-skill): one moment the scroll performs, everything else quiet.
+House style and checks borrow from the Scrolltide AI Studio skill (github.com/scrolltide/ai-studio-skill): one accent, mono readouts, soft ease-out entrances, and checking a page at points all the way down.
 
-- **The scroll moment** is the lot reel on the home page (`src/components/LotReel.jsx`): a tall section with a pinned child, where scrolling down walks the first six cars past a focus line. Keep it the only scroll-driven stage on the page.
-- `src/lib/motion.jsx` runs one `requestAnimationFrame` loop for the public site: Lenis advances, then each section subscribed with `drive(section, render)` writes its own styles. Nothing a section does while scrolling goes through React state, and no CSS transition sits on a property the loop writes. Under reduced motion Lenis is off but the reel still follows the scrollbar.
+- **On the lot** is a showroom (`src/components/Showroom.jsx`): one stage and the whole lot listed beside it. Pointing at a car in the list puts it on the stage with a WebGL wipe; the thumbnails switch between that car's first four photos. A sideways scroll reel was tried here and dropped because it read as a slideshow.
+- **Scans fit the same stage.** A car with `scan.splat` gets a 3D tag in the list, sorts to the top, and its stage gains a Photos / Walk around in 3D switch that loads the walkthrough viewer in the same frame. Checked with the preview build's test model (`VITE_PREVIEW=1`, no Supabase variables); no real scan exists yet.
+- Smooth wheel scrolling is Lenis, started in `src/lib/motion.jsx` for the public site only and off under reduced motion. No section is pinned or scroll-driven.
 - `TLink` runs a browser view transition, so a car's photo travels from its card to the vehicle page; `withTransition` reflows the inventory grid; `Reveal` fades sections up once.
 - Each car photo carries `view-transition-name: car-<slug>`. A slug must appear once per page or the transition is skipped, so do not show the same car twice in card form on one page.
 - The home hero is a WebGL scene (`src/components/HeroStage.jsx`, plain WebGL): featured cars with a shader wipe and cursor parallax. It caps pixel ratio at 1.5, stops drawing off screen, and falls back to a CSS slideshow without WebGL or under reduced motion. Photos must be served with CORS headers; Supabase Storage does.
 - Small mono capitals (`.hud`, JetBrains Mono) are the voice for readouts and labels: counters, makes, spec labels, the showroom clock.
-- To check a change, run the skill's `scripts/scrollshot.mjs` against the dev server and look at every checkpoint on desktop and phone, not only the top of the page.
+- To check a change, run that skill's `scripts/scrollshot.mjs` against the dev server and look at every checkpoint on desktop and phone, not only the top of the page.
 - Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
 - `useVehicles` caches the last inventory fetch so page changes render at once.
 

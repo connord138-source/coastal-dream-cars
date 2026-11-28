@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Footer, Header, Visit } from '../components/Chrome'
 import HeroStage, { canStage } from '../components/HeroStage'
 import Photo from '../components/Photo'
-import LotReel from '../components/LotReel'
+import Showroom from '../components/Showroom'
 import Switcher from '../components/Switcher'
 import Walkthrough from '../components/Walk3D'
 import { Arrow, reducedMotion, Reveal, TLink } from '../lib/motion'
@@ -96,9 +96,6 @@ export default function Home() {
   const any3d = forSale.some((v) => v.scan?.splat)
   const featured = forSale.filter((v) => v.featured)
   const heroCars = useMemo(() => (featured.length ? featured : forSale).slice(0, 5), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The reel walks the first six cars; the rest are on the inventory page.
-  const reel = useMemo(() => forSale.slice(0, 6), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => { document.title = 'Coastal Dream Cars | Wilmington, NC' }, [])
 
   return (
@@ -109,7 +106,7 @@ export default function Home() {
       <main>
         <Makes vehicles={forSale} />
 
-        {reel.length > 0 && <LotReel cars={reel} total={forSale.length} />}
+        <Showroom vehicles={forSale} />
 
         {any3d && (
           <section className="section wrap how">

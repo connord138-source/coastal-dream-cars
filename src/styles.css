@@ -252,39 +252,56 @@ p { margin: 0; max-width: var(--measure); }
 @media (max-width: 1000px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------- the lot reel: the page's scroll moment ---------- */
-/* A tall section with a pinned child. Scrolling down slides the line of cars sideways; the car at
-   the focus line is full size and bright, the rest fall back. Nothing here has a CSS transition on
-   a property the scroll writes. */
-.stage { position: relative; }
-.stage-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; }
-.reel { display: flex; align-items: center; }
-/* The intro is a solid column the cars pass behind, with a soft edge so they fade out rather than cut. */
-.reel-intro { flex: none; align-self: stretch; width: 30vw; min-width: 17rem; padding: 0 4.5rem 0 var(--gutter); position: relative; z-index: 1; display: grid; gap: 1.25rem; justify-items: start; align-content: center; background: linear-gradient(to right, var(--bg) 78%, rgba(7, 9, 12, 0)); }
-.reel-now { display: grid; gap: 0.2rem; min-height: 4.2rem; font-stretch: 125%; font-weight: 500; font-size: clamp(1.05rem, 1.5vw, 1.35rem); line-height: 1.2; }
-.reel-now span { font-stretch: 100%; font-weight: 400; font-size: 1rem; color: var(--muted); }
-.reel-count { display: flex; align-items: center; gap: 0.75rem; }
-.reel-count b { font-weight: 500; color: #fff; }
-.reel-count .bar { position: relative; width: 7rem; height: 1px; background: var(--line-strong); }
-.reel-count .bar i { position: absolute; inset: 0; background: var(--neon-hi); box-shadow: 0 0 8px var(--neon); transform-origin: left; transform: scaleX(0); }
-.reel-track { display: flex; gap: clamp(1rem, 2vw, 1.75rem); margin: 0; padding: 0; list-style: none; will-change: transform; }
-.reel-card { flex: none; width: clamp(20rem, 44vw, 46rem); transform-origin: bottom; will-change: transform, opacity; }
-.reel-card a { display: block; text-decoration: none; }
-.reel-frame { aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--r); background: var(--raised); }
-.reel-frame img, .reel-frame .photo-missing { width: 100%; height: 100%; object-fit: cover; transform: scale(1.15); will-change: transform; }
-.reel-cap { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; align-items: baseline; margin-top: 1rem; }
-.reel-cap .hud { grid-column: 1 / -1; }
-.reel-cap b { font-stretch: 125%; font-weight: 600; font-size: clamp(1.15rem, 1.8vw, 1.6rem); letter-spacing: -0.01em; }
-.reel-cap span:last-child { font-stretch: 112%; font-weight: 600; }
-.reel-end a { display: grid; place-content: center; justify-items: center; gap: 1rem; aspect-ratio: 16 / 10; border: 1px solid var(--line-strong); border-radius: var(--r); text-align: center; transition: border-color 0.3s, background 0.3s; }
-.reel-end a:hover { border-color: #fff; background: var(--surface); }
-.reel-end b { font-stretch: 125%; font-weight: 300; text-transform: uppercase; letter-spacing: 0.012em; line-height: 1; font-size: clamp(1.75rem, 4vw, 3.5rem); }
-@media (max-width: 767px) {
-  .reel { flex-direction: column; align-items: stretch; justify-content: center; }
-  .reel-intro { align-self: auto; width: auto; padding: 0 var(--gutter); gap: 0.75rem; background: none; }
-  .reel-now { min-height: 0; }
-  .reel-track { margin-top: 1.75rem; padding-left: var(--gutter); }
-  .reel-card { width: 78vw; }
+/* ---------- showroom: one stage, the lot listed beside it ---------- */
+.showroom { scroll-margin-top: 0; padding-top: clamp(3.5rem, 7vw, 6rem); }
+.showroom .section-head { margin-bottom: clamp(1.25rem, 2.5vw, 2rem); }
+.showroom-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); gap: clamp(1.5rem, 3vw, 3rem); align-items: start; }
+.showroom-stage { position: relative; aspect-ratio: 16 / 10; max-height: min(62svh, 40rem); min-height: 18rem; width: 100%; overflow: hidden; border-radius: var(--r); background: var(--surface); isolation: isolate; }
+.showroom-stage > img, .showroom-stage > .photo-missing { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.showroom-stage .hero-gl { z-index: 0; }
+.showroom-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(7, 9, 12, 0.88) 0%, rgba(7, 9, 12, 0.3) 30%, rgba(7, 9, 12, 0) 52%); }
+.showroom-count { position: absolute; left: 1.25rem; top: 1.25rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: rgba(7, 9, 12, 0.55); backdrop-filter: blur(10px); color: #c3ccd8; }
+.showroom-count b { font-weight: 500; color: #fff; }
+.showroom-stage .stage-tabs { left: auto; right: 1rem; top: 1rem; z-index: 2; }
+/* In the showroom the view switch owns the top right, so the viewer's hint moves down and full screen is left to the car's own page. */
+.showroom-stage .walk-full { display: none; }
+.showroom-stage .walk-help { top: auto; bottom: 1.25rem; left: auto; right: 1.25rem; transform: none; max-width: 50%; }
+.showroom-name { position: absolute; inset: auto 0 0 0; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; padding: clamp(1.1rem, 2.4vw, 2rem); animation: fade-up 0.7s var(--ease) both; }
+.showroom-name .hud { color: #c3ccd8; margin-bottom: 0.5rem; }
+.showroom-name h3 { font-weight: 300; text-transform: uppercase; letter-spacing: 0.012em; line-height: 0.98; font-size: clamp(1.75rem, 4.4vw, 4.25rem); }
+.showroom-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem 2rem; min-height: 3.75rem; margin-top: 1rem; }
+.showroom-foot > .hud { white-space: pre-wrap; line-height: 1.7; animation: fade-in 0.6s ease both; }
+.showroom-shots { display: flex; gap: 0.4rem; }
+.showroom-shots button { width: 4.6rem; height: 3rem; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--raised); opacity: 0.45; isolation: isolate; transition: opacity 0.3s, box-shadow 0.3s; }
+.showroom-shots button:hover { opacity: 0.85; }
+.showroom-shots button.on { opacity: 1; box-shadow: inset 0 0 0 2px #fff; }
+.showroom-shots img { width: 100%; height: 100%; object-fit: cover; position: relative; z-index: -1; }
+
+.roster { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.roster button { position: relative; width: 100%; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto auto; align-items: baseline; gap: 0.75rem; padding: 0.66rem 0.25rem 0.66rem 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: var(--muted); transition: color 0.25s, padding 0.5s var(--ease); }
+.roster button::before { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--neon-hi); box-shadow: 0 0 8px var(--neon); transform: scaleX(0); transform-origin: left; transition: transform 0.6s var(--ease); }
+.roster button.on { color: #fff; padding-left: 0.7rem; }
+.roster button.on::before { transform: scaleX(1); }
+.roster button.on .hud:first-child { color: var(--neon-hi); }
+.roster-name { min-width: 0; font-size: 0.9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster-name b { font-stretch: 112%; font-weight: 600; }
+.roster-3d { padding: 0.1rem 0.4rem; border: 1px solid var(--neon); border-radius: 4px; color: var(--neon-hi); }
+.roster-price { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .showroom-grid { grid-template-columns: minmax(0, 1fr); }
+  .showroom-stage { aspect-ratio: 4 / 3.4; }
+  /* The list becomes a strip to swipe through under the stage. */
+  .roster { display: flex; gap: 0.5rem; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); border: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
+  .roster::-webkit-scrollbar { display: none; }
+  .roster li { flex: none; scroll-snap-align: start; }
+  .roster button { display: grid; grid-template-columns: auto auto; gap: 0.1rem 0.6rem; width: auto; padding: 0.7rem 0.95rem; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+  .roster button::before { display: none; }
+  .roster button.on { padding-left: 0.95rem; border-color: var(--neon-hi); background: rgba(0, 104, 252, 0.12); }
+  .roster-name { grid-column: 1 / -1; grid-row: 1; }
+  .roster button .hud:first-child { grid-row: 2; }
+  .roster-price { grid-row: 2; justify-self: start; color: var(--muted); }
+  .roster-3d { grid-row: 2; }
+  .showroom-shots button { width: 3.6rem; height: 2.4rem; }
 }
 
 /* ---------- rail ---------- */

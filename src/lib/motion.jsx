@@ -6,51 +6,18 @@ import { Link, useNavigate } from 'react-router-dom'
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/* ---------- the scroll engine ---------- */
-// One requestAnimationFrame loop runs the page: Lenis advances first, then every scroll-driven
-// section reads its own position and writes styles straight onto its elements. Nothing a
-// section does while scrolling goes through React state, so the page never re-renders mid-scroll.
+/* ---------- smooth scrolling ---------- */
 
 let lenis = null
-let running = false
-const frames = new Set()
 
-export const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
-/** Where v sits between a and b, clamped to 0..1. The unit every scroll beat is written in. */
-export const range = (v, a, b) => clamp((v - a) / (b - a))
-
-/** Start the loop for the public site. Wheel scrolling is eased unless the visitor prefers reduced motion. */
+/** Eased wheel scrolling for the public site. Touch devices keep their native scroll. */
 export function startSmoothScroll() {
-  if (running) return () => {}
-  running = true
-  if (!reducedMotion()) lenis = new Lenis({ lerp: 0.09 })
+  if (lenis || reducedMotion()) return () => {}
+  lenis = new Lenis({ lerp: 0.09 })
   let frame
-  const tick = (t) => { lenis?.raf(t); frames.forEach((fn) => fn(t)); frame = requestAnimationFrame(tick) }
+  const tick = (t) => { lenis.raf(t); frame = requestAnimationFrame(tick) }
   frame = requestAnimationFrame(tick)
-  return () => { cancelAnimationFrame(frame); lenis?.destroy(); lenis = null; running = false }
-}
-
-export function onFrame(fn) {
-  frames.add(fn)
-  return () => frames.delete(fn)
-}
-
-/**
- * Run render(p) for a tall section whose child is pinned with position: sticky. p is 0 when the
- * section's top meets the top of the screen and 1 as the pinned child is about to let go.
- * Only runs while the section is on screen and only when p has moved.
- */
-export function drive(section, render) {
-  let last = -1
-  return onFrame(() => {
-    const rect = section.getBoundingClientRect()
-    const vh = window.innerHeight
-    if (rect.bottom < 0 || rect.top > vh) return
-    const p = clamp(-rect.top / Math.max(1, rect.height - vh))
-    if (Math.abs(p - last) < 0.00005) return
-    last = p
-    render(p)
-  })
+  return () => { cancelAnimationFrame(frame); lenis.destroy(); lenis = null }
 }
 
 export function jumpTo(target) {
