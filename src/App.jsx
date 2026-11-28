@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { glideTo, jumpTo, routeSettled, ScrollProgress, startSmoothScroll } from './lib/motion'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
 import Vehicle from './pages/Vehicle'
-import Sell from './pages/Sell'
+import Value from './pages/Value'
 
 // Staff tools are loaded only when someone opens /staff.
 const Staff = lazy(() => import('./pages/Staff'))
@@ -39,7 +39,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/inventory/:slug" element={<Vehicle />} />
-          <Route path="/sell" element={<Sell />} />
+          <Route path="/value" element={<Value />} />
+          <Route path="/sell" element={<Navigate to="/value" replace />} />
           <Route path="/staff/*" element={<Staff />} />
           <Route path="*" element={<Inventory />} />
         </Routes>

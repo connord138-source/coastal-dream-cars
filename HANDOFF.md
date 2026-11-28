@@ -5,7 +5,7 @@ This repo is a working setup, not a finished design. The current look is a place
 ## What exists
 
 - Vite + React. Three.js + `@sparkjsdev/spark` for Gaussian-splat 3D walkthroughs.
-- Public pages: home, inventory, vehicle page, sell your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
+- Public pages: home, inventory, vehicle page, value your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
 - `src/lib/store.js` is the only data layer. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` set it uses Supabase; without them it runs in preview mode from `src/lib/seed.js`, with edits kept in the browser.
 - Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. Both files in `supabase/migrations/` are applied and 12 cars are seeded. Access is controlled by the `public.staff` table.
 - `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
@@ -20,6 +20,12 @@ This repo is a working setup, not a finished design. The current look is a place
 - `useScrollVar` writes an element's scroll progress to `--p` for CSS to use (makes strip, spotlight). `ScrollProgress` is the line across the top. `SideNav` is the home page's section markers.
 - Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
 - `useVehicles` caches the last inventory fetch so page changes render at once.
+
+## Valuation page and SpecScan
+
+- `/value` (and `/sell`, which redirects to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details, and saves them as a message for staff. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
+- After sending, the shopper gets a button that opens their exact car on SpecScan: `https://specscan.net/VIN?vin=<VIN>`.
+- Not built: an offer figure shown on this site. That needs a server-side call from this project to SpecScan (an Edge Function holding a SpecScan API key) and the dealership's rule for turning market value into an offer. This session could not read the SpecScan repos, and the rule below still stands.
 
 ## Priorities, in order
 

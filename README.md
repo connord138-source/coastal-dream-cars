@@ -3,7 +3,7 @@
 Public site, 3D walkthrough viewer and staff tools for coastaldreamcars.com.
 
 - **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployable to Cloudflare Pages.
-- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), sell your car, staff (`/staff`).
+- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), value your car (`/value`), staff (`/staff`).
 
 ## Run it
 

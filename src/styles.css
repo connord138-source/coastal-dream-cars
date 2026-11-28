@@ -396,6 +396,39 @@ input[type='checkbox'] { accent-color: var(--neon); width: 1.05rem; height: 1.05
 .split-lead p { font-size: 1.125rem; }
 @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
 
+/* ---------- valuation ---------- */
+.value .split-lead p { max-width: 40ch; }
+.powered { display: inline-flex; align-items: center; gap: 0.9rem; margin-top: 0.5rem; text-decoration: none; color: var(--muted); font-size: 0.875rem; }
+.powered img { height: 2.6rem; width: auto; transition: opacity 0.25s; }
+.powered:hover { color: #fff; }
+.value-panel { min-height: 30rem; }
+.steps-bar { list-style: none; margin: 0 0 1.75rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.steps-bar li { padding-top: 0.6rem; border-top: 2px solid var(--line-strong); font-size: 0.8125rem; color: var(--muted); transition: border-color 0.5s var(--ease), color 0.3s; }
+.steps-bar li.on { border-color: var(--neon-hi); color: #fff; font-weight: 600; }
+.steps-bar li.done { border-color: var(--neon); }
+.steps-bar button { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.steps-bar button:hover { color: #fff; }
+.step-in { animation: fade-up 0.6s var(--ease) both; }
+.field input.vin { font-stretch: 112%; font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase; }
+.field input.vin::placeholder { letter-spacing: 0; font-size: 1rem; text-transform: none; }
+.field small.found { color: var(--neon-hi); font-weight: 600; }
+.choices { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; min-width: 0; }
+.choices legend { padding: 0; margin-bottom: 0.5rem; font-size: 0.875rem; font-weight: 500; color: #c3ccd8; }
+.choice { position: relative; display: grid; gap: 0.25rem; align-content: start; padding: 0.9rem 1rem; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); cursor: pointer; transition: border-color 0.25s, background 0.25s; }
+.choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.choice b { font-stretch: 112%; font-weight: 600; }
+.choice span { font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.choice:hover { border-color: #55616f; }
+.choice:has(input:checked) { border-color: var(--neon-hi); background: rgba(0, 104, 252, 0.12); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--neon-hi); outline-offset: 3px; }
+@media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+.value-recap { padding-bottom: 1rem; border-bottom: 1px solid var(--line); font-stretch: 112%; font-weight: 500; }
+.value-done { display: grid; gap: 1.1rem; }
+.value-done h2 { font-size: clamp(1.5rem, 2.6vw, 2.25rem); }
+.specscan-card { display: grid; gap: 1rem; justify-items: start; margin-top: 0.75rem; padding: 1.5rem; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); }
+.specscan-card img { height: 3.25rem; width: auto; }
+.specscan-card p { color: #b4bfcc; }
+
 /* ---------- home sections ---------- */
 .how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 6rem); align-items: start; }
 .how h2 { margin-bottom: 1.5rem; }

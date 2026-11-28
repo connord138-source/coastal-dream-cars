@@ -7,7 +7,7 @@ import { showroomNow, SITE } from '../lib/site'
 
 const NAV = [
   ['/inventory', 'Inventory'],
-  ['/sell', 'Sell your car'],
+  ['/value', 'Value your car'],
   ['/#financing', 'Financing'],
   ['/#detailing', 'Detailing'],
   ['/#visit', 'Visit'],
@@ -118,7 +118,7 @@ export function Footer() {
         <div className="foot-cols">
           <ul>
             <li><TLink to="/inventory">Inventory</TLink></li>
-            <li><TLink to="/sell">Sell your car</TLink></li>
+            <li><TLink to="/value">Value your car</TLink></li>
             <li><TLink to="/#financing">Financing</TLink></li>
             <li><TLink to="/#detailing">Detailing</TLink></li>
           </ul>

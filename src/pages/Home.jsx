@@ -59,7 +59,7 @@ function Hero({ cars }) {
           </h1>
           <div className="btn-row">
             <TLink className="btn light" to="/inventory">Browse inventory <Arrow /></TLink>
-            <TLink className="btn glass" to="/sell">Sell your car</TLink>
+            <TLink className="btn glass" to="/value">Value your car</TLink>
           </div>
         </div>
         {car && (
