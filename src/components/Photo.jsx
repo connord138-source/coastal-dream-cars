@@ -11,7 +11,7 @@ export default function Photo({ photo, size = 'url', alt = '', ...rest }) {
     else setSrc(want)
     return () => { live = false }
   }, [want])
-  if (!src) return <div {...rest} role="img" aria-label={alt} />
+  if (!src) return <div {...rest} className="photo-missing" role="img" aria-label={alt}><span>{want ? 'Photo unavailable here' : ''}</span></div>
   const chain = typeof photo === 'object' ? [photo.thumb, photo.fallback].filter((u) => u && u !== src) : []
   return (
     <img
@@ -21,7 +21,7 @@ export default function Photo({ photo, size = 'url', alt = '', ...rest }) {
       decoding="async"
       onError={(e) => {
         const next = chain.find((u) => !e.currentTarget.dataset.tried?.includes(u))
-        if (!next) return
+        if (!next) return setSrc(null)
         e.currentTarget.dataset.tried = `${e.currentTarget.dataset.tried || ''} ${next}`
         e.currentTarget.src = next
       }}

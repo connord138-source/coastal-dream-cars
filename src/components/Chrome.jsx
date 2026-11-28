@@ -11,9 +11,9 @@ export function Header({ over = false }) {
       <nav className="site-nav" aria-label="Main">
         <NavLink to="/inventory" className="keep">Inventory</NavLink>
         <NavLink to="/sell">Sell your car</NavLink>
-        <a href="/#financing">Financing</a>
-        <a href="/#detailing">Detailing</a>
-        <a href="/#visit">Visit</a>
+        <Link to="/#financing">Financing</Link>
+        <Link to="/#detailing">Detailing</Link>
+        <Link to="/#visit">Visit</Link>
         <a className="tel keep" href={`tel:${SITE.tel}`}>{SITE.phone}</a>
       </nav>
     </header>

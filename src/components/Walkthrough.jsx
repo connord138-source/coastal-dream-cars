@@ -60,6 +60,7 @@ const Walkthrough = forwardRef(function Walkthrough({ scan, className = '', staf
       const { clientWidth: w, clientHeight: h } = el
       renderer.setSize(w, h, false)
       camera.aspect = w / h
+      camera.fov = w < h ? 78 : 50 // widen on portrait phones so the whole car fits
       camera.updateProjectionMatrix()
     }
     const ro = new ResizeObserver(resize)
@@ -140,24 +141,29 @@ const Walkthrough = forwardRef(function Walkthrough({ scan, className = '', staf
     let mesh = null
     ;(async () => {
       try {
-        const url = await resolveFile(scan.splat)
-        if (!url) throw new Error('missing file')
-        const res = await fetch(url)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const total = +res.headers.get('content-length') || 0
-        const reader = res.body.getReader()
-        const chunks = []
-        let got = 0
-        for (;;) {
-          const { done, value } = await reader.read()
-          if (done) break
-          chunks.push(value)
-          got += value.length
-          if (total && !disposed) setProgress(got / total)
+        let bytes
+        if (scan.splat.startsWith('generated:')) {
+          bytes = (await import('../lib/testModel')).buildTestModel()
+        } else {
+          const url = await resolveFile(scan.splat)
+          if (!url) throw new Error('missing file')
+          const res = await fetch(url)
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          const total = +res.headers.get('content-length') || 0
+          const reader = res.body.getReader()
+          const chunks = []
+          let got = 0
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            chunks.push(value)
+            got += value.length
+            if (total && !disposed) setProgress(got / total)
+          }
+          bytes = new Uint8Array(got)
+          let o = 0
+          for (const c of chunks) { bytes.set(c, o); o += c.length }
         }
-        const bytes = new Uint8Array(got)
-        let o = 0
-        for (const c of chunks) { bytes.set(c, o); o += c.length }
         if (disposed) return
         const fileName = scan.splat.split('/').pop().split('?')[0]
         mesh = new SplatMesh({ fileBytes: bytes, fileName })

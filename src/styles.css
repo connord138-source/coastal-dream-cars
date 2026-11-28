@@ -279,3 +279,16 @@ p { margin: 0; max-width: var(--measure); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.photo-missing { width: 100%; height: 100%; min-height: 4rem; display: grid; place-items: center; background: var(--tide-2); color: #7f9190; font-size: 0.875rem; }
+
+@media (max-width: 620px) {
+  .wordmark span { display: none; }
+  .wordmark, .site-nav a { white-space: nowrap; }
+  .site-head { gap: 0.75rem; }
+  .site-nav { gap: 0.9rem; }
+  .walk-help { display: none; }
+  .stage-tabs { gap: 1.25rem; flex-wrap: wrap; }
+  .stage-note { margin-left: 0; padding-bottom: 0.75rem; flex-basis: 100%; }
+  .hero .walk-views { display: none; }
+}

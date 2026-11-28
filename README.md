@@ -38,7 +38,7 @@ A walkthrough is a Gaussian splat: a photoreal 3D capture of the actual car, mad
 
 The staff page also accepts the raw walkaround video and stores it privately with the listing. Turning that video into a scan automatically (a cloud processing service called from a Supabase Edge Function) is not built yet; today the scan file comes from the phone app.
 
-`public/demo/sample-scan.splat` is synthetic test geometry for trying the staff tools. It is not a car and is not attached to any listing.
+`src/lib/testModel.js` generates synthetic test geometry for trying the staff tools. It is not a car and is not attached to any listing.
 
 ## Before launch
 

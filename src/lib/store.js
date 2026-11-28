@@ -5,7 +5,13 @@
 //    including the staff tools, runs with no backend at all.
 
 import { createClient } from '@supabase/supabase-js'
-import { SEED } from './seed'
+import { SEED as BASE_SEED } from './seed'
+import { TEST_SCAN } from './scan'
+
+// The hosted preview attaches the test model to one car so the walkthrough can be tried.
+const SEED = import.meta.env.VITE_PREVIEW
+  ? BASE_SEED.map((v, i) => (i === 0 ? { ...v, scan: { ...TEST_SCAN, note: 'Test model for trying the controls. Not this car.' } } : v))
+  : BASE_SEED
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY = import.meta.env.VITE_SUPABASE_KEY
