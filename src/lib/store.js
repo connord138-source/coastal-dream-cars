@@ -1,0 +1,185 @@
+// One data layer, two backends.
+//  - Supabase, when VITE_SUPABASE_URL and VITE_SUPABASE_KEY are set.
+//  - Demo mode otherwise: inventory is seeded from seed.js and edits are kept
+//    in this browser only (localStorage + IndexedDB), so the whole site,
+//    including the staff tools, runs with no backend at all.
+
+import { createClient } from '@supabase/supabase-js'
+import { SEED } from './seed'
+
+const URL_ = import.meta.env.VITE_SUPABASE_URL
+const KEY = import.meta.env.VITE_SUPABASE_KEY
+export const supabase = URL_ && KEY ? createClient(URL_, KEY) : null
+export const DEMO = !supabase
+
+const slugify = (v) =>
+  `${v.year}-${v.make}-${v.model}-${v.stock}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/* ---------- demo backend ---------- */
+
+const LS = 'cdc.vehicles.v1'
+const readLocal = () => {
+  try {
+    const raw = localStorage.getItem(LS)
+    if (raw) return JSON.parse(raw)
+  } catch { /* storage unavailable: fall through to seed */ }
+  return SEED
+}
+const writeLocal = (list) => {
+  try { localStorage.setItem(LS, JSON.stringify(list)) } catch { /* ignore */ }
+}
+
+const idb = () =>
+  new Promise((resolve, reject) => {
+    const req = indexedDB.open('cdc-files', 1)
+    req.onupgradeneeded = () => req.result.createObjectStore('files')
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+const idbPut = async (key, blob) => {
+  const db = await idb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('files', 'readwrite')
+    tx.objectStore('files').put(blob, key)
+    tx.oncomplete = resolve
+    tx.onerror = () => reject(tx.error)
+  })
+}
+const idbGet = async (key) => {
+  const db = await idb()
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('files').objectStore('files').get(key)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+const blobUrls = new Map()
+/** Turn a stored file reference into something an <img> or the viewer can load. */
+export async function resolveFile(ref) {
+  if (!ref || !ref.startsWith('local:')) return ref
+  if (blobUrls.has(ref)) return blobUrls.get(ref)
+  const blob = await idbGet(ref)
+  if (!blob) return null
+  const url = URL.createObjectURL(blob)
+  blobUrls.set(ref, url)
+  return url
+}
+
+/* ---------- public API ---------- */
+
+export async function listVehicles({ includeHidden = false } = {}) {
+  if (DEMO) {
+    const all = readLocal()
+    return includeHidden ? all : all.filter((v) => v.status !== 'draft')
+  }
+  let q = supabase.from('vehicles').select('*').order('price', { ascending: false })
+  if (!includeHidden) q = q.neq('status', 'draft')
+  const { data, error } = await q
+  if (error) throw error
+  return data
+}
+
+export async function getVehicle(slugOrId) {
+  if (DEMO) return readLocal().find((v) => v.slug === slugOrId || v.id === slugOrId) ?? null
+  const { data, error } = await supabase
+    .from('vehicles').select('*').or(`slug.eq.${slugOrId},id.eq.${slugOrId}`).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function saveVehicle(v) {
+  const row = { ...v, slug: slugify(v), id: v.id || v.stock }
+  if (DEMO) {
+    const list = readLocal()
+    const i = list.findIndex((x) => x.id === row.id)
+    if (i >= 0) list[i] = row
+    else list.unshift(row)
+    writeLocal(list)
+    return row
+  }
+  const { data, error } = await supabase.from('vehicles').upsert(row).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteVehicle(id) {
+  if (DEMO) return writeLocal(readLocal().filter((v) => v.id !== id))
+  const { error } = await supabase.from('vehicles').delete().eq('id', id)
+  if (error) throw error
+}
+
+/** Upload a file and return a reference to store on the vehicle. */
+export async function uploadFile(bucket, vehicleId, file) {
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')
+  const path = `${vehicleId}/${Date.now()}-${safe}`
+  if (DEMO) {
+    const ref = `local:${bucket}/${path}`
+    await idbPut(ref, file)
+    return ref
+  }
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false })
+  if (error) throw error
+  // Walkaround source videos stay private; everything else is public.
+  if (bucket === 'walkarounds') return `storage:${bucket}/${path}`
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
+}
+
+export async function sendInquiry(inquiry) {
+  if (DEMO) {
+    try {
+      const all = JSON.parse(localStorage.getItem('cdc.inquiries') || '[]')
+      all.unshift({ ...inquiry, created_at: new Date().toISOString() })
+      localStorage.setItem('cdc.inquiries', JSON.stringify(all))
+    } catch { /* ignore */ }
+    return
+  }
+  const { error } = await supabase.from('inquiries').insert(inquiry)
+  if (error) throw error
+}
+
+export async function listInquiries() {
+  if (DEMO) {
+    try { return JSON.parse(localStorage.getItem('cdc.inquiries') || '[]') } catch { return [] }
+  }
+  const { data, error } = await supabase.from('inquiries').select('*').order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+/* ---------- staff session ---------- */
+
+export async function getSession() {
+  if (DEMO) {
+    try { return sessionStorage.getItem('cdc.staff') ? { email: 'demo@coastaldreamcars.com' } : null } catch { return null }
+  }
+  const { data } = await supabase.auth.getSession()
+  return data.session ? { email: data.session.user.email } : null
+}
+
+export async function signIn(email, password) {
+  if (DEMO) {
+    try { sessionStorage.setItem('cdc.staff', '1') } catch { /* ignore */ }
+    return { email: email || 'demo@coastaldreamcars.com' }
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  return { email: data.user.email }
+}
+
+export async function signOut() {
+  if (DEMO) {
+    try { sessionStorage.removeItem('cdc.staff') } catch { /* ignore */ }
+    return
+  }
+  await supabase.auth.signOut()
+}
+
+export function resetDemo() {
+  try { localStorage.removeItem(LS) } catch { /* ignore */ }
+}
+
+export const money = (n) =>
+  n == null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
+export const miles = (n) => (n == null ? '' : `${new Intl.NumberFormat('en-US').format(n)} mi`)
+export const title = (v) => [v.year, v.make, v.model, v.trim].filter(Boolean).join(' ')
