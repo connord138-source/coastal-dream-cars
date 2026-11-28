@@ -1,0 +1,29 @@
+# Handoff for the coding session
+
+This repo is a working setup, not a finished design. The current look is a placeholder and reads as crude; redesigning it is the main job. Read `README.md` first.
+
+## What exists
+
+- Vite + React. Three.js + `@sparkjsdev/spark` for Gaussian-splat 3D walkthroughs.
+- Public pages: home, inventory, vehicle page, sell your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
+- `src/lib/store.js` is the only data layer. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` set it uses Supabase; without them it runs in preview mode from `src/lib/seed.js`, with edits kept in the browser.
+- Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. The schema in `supabase/migrations/0001_init.sql` is applied and 12 cars are seeded. Access is controlled by the `public.staff` table. No staff users exist yet.
+- `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
+- `VITE_PREVIEW=1` builds a self-contained preview (in-memory routing, test model attached to the first car). Do not use it for the real deploy.
+
+## Priorities, in order
+
+1. Rebrand to the dealership's real identity. Dark theme: near-black and charcoal base, neon aqua as the brand colour, red as a small accent, taken from the neon logo sign. Sample exact values from the real logo asset (ask Connor for it). It must look professional and hand-built, not AI-generated or templated. The current Base44 site is what this replaces.
+2. Verify listing photos load. They hotlink the old site's image host (`media.base44.com`) and have never been seen rendering. Then migrate them into the Supabase `photos` bucket so nothing depends on the old site.
+3. Wire up `.env`, create Connor's staff user, and test the staff flow end to end against the live database. It has never been tested against it.
+4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
+5. Get one real scan live: Connor scans a car with Scaniverse and uploads the `.spz`. Tune the viewer on real data, including an in-cabin view.
+6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).
+
+## Rules
+
+- One PR at a time, show the diff, fast merge. Surgical changes over rewrites. Investigate before building.
+- Listing copy: confirmed details only, no assumed options, concise and human, no hyphens, nothing AI-sounding.
+- The home page says every car can be walked in 3D. That is only true once cars are scanned; keep the copy honest to what is live.
+- This Supabase project is separate from SpecScan. Never touch SpecScan or EdgeRunner.
+- Push back when Connor is wrong.
