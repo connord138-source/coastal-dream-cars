@@ -10,6 +10,8 @@ create function public.is_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.staff where user_id = (select auth.uid()));
 $$;
+revoke execute on function public.is_staff() from public, anon;
+grant execute on function public.is_staff() to authenticated;
 
 create table public.vehicles (
   id text primary key,                 -- the stock number
@@ -51,14 +53,16 @@ create table public.inquiries (
   created_at timestamptz not null default now()
 );
 
+create index inquiries_vehicle_id_idx on public.inquiries (vehicle_id);
+
 alter table public.staff enable row level security;
 alter table public.vehicles enable row level security;
 alter table public.inquiries enable row level security;
 
 create policy "staff can see the staff list" on public.staff for select to authenticated using ((select public.is_staff()));
 
-create policy "anyone can read published cars" on public.vehicles for select using (status <> 'draft');
-create policy "staff can read every car" on public.vehicles for select to authenticated using ((select public.is_staff()));
+create policy "anyone can read published cars" on public.vehicles for select to anon using (status <> 'draft');
+create policy "signed-in users read published cars, staff read all" on public.vehicles for select to authenticated using (status <> 'draft' or (select public.is_staff()));
 create policy "staff can add cars" on public.vehicles for insert to authenticated with check ((select public.is_staff()));
 create policy "staff can edit cars" on public.vehicles for update to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
 create policy "staff can delete cars" on public.vehicles for delete to authenticated using ((select public.is_staff()));
