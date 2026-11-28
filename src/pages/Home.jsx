@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Footer, Header, Visit } from '../components/Chrome'
 import HeroStage, { canStage } from '../components/HeroStage'
 import Photo from '../components/Photo'
-import Rail from '../components/Rail'
-import SideNav from '../components/SideNav'
+import LotReel from '../components/LotReel'
 import Switcher from '../components/Switcher'
-import Tile, { TileGhost } from '../components/Tile'
 import Walkthrough from '../components/Walk3D'
-import { Arrow, reducedMotion, Reveal, TLink, useScrollVar } from '../lib/motion'
-import { miles, money, title } from '../lib/store'
+import { Arrow, reducedMotion, Reveal, TLink } from '../lib/motion'
+import { money, title } from '../lib/store'
 import { useVehicles } from '../lib/useVehicles'
 
 const HOLD = 7000 // ms each car stays on the hero
@@ -65,7 +63,7 @@ function Hero({ cars }) {
         {car && (
           <div className="hero-now">
             <TLink className="hero-car" to={`/inventory/${car.slug}`} key={car.id}>
-              <span className="small">{car.scan?.sample ? 'Sample 3D model shown for' : car.scan?.splat ? 'You are looking at' : 'On the lot now'}</span>
+              <span className="hud">{car.scan?.sample ? 'Sample 3D model shown for' : car.scan?.splat ? 'You are looking at' : 'On the lot now'}</span>
               <b>{title(car)}</b>
               <span className="hero-price">{money(car.price)} <Arrow /></span>
             </TLink>
@@ -92,39 +90,14 @@ function Makes({ vehicles }) {
   return <ul className="makes" aria-label="Makes on the lot">{makes.map((m) => <li key={m}>{m}</li>)}</ul>
 }
 
-/** One car given the whole screen. The frame opens out to full width as it scrolls into place. */
-function Spotlight({ v }) {
-  const ref = useRef(null)
-  useScrollVar(ref)
-  const facts = [miles(v.mileage), v.engine, v.exterior].filter(Boolean)
-  return (
-    <section className="spot" id="featured" ref={ref}>
-      <TLink className="spot-frame" to={`/inventory/${v.slug}`}>
-        <Photo photo={v.photos?.[1] ?? v.photos?.[0]} alt={`${title(v)}, ${v.exterior}`} />
-        <div className="spot-shade" />
-        <div className="spot-copy">
-          <div>
-            <p className="spot-make">{v.year} {v.make}</p>
-            <h2>{[v.model, v.trim].filter(Boolean).join(' ')}</h2>
-          </div>
-          <div className="spot-side">
-            <ul>{facts.map((f) => <li key={f}>{f}</li>)}</ul>
-            <span className="btn light">{money(v.price)} <Arrow /></span>
-          </div>
-        </div>
-      </TLink>
-    </section>
-  )
-}
-
 export default function Home() {
-  const { vehicles, loading } = useVehicles()
+  const { vehicles } = useVehicles()
   const forSale = vehicles.filter((v) => v.status !== 'sold')
   const any3d = forSale.some((v) => v.scan?.splat)
   const featured = forSale.filter((v) => v.featured)
   const heroCars = useMemo(() => (featured.length ? featured : forSale).slice(0, 5), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The spotlight takes a car the hero does not open on.
-  const spot = heroCars[1] ?? forSale[1]
+  // The reel walks the first six cars; the rest are on the inventory page.
+  const reel = useMemo(() => forSale.slice(0, 6), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { document.title = 'Coastal Dream Cars | Wilmington, NC' }, [])
 
@@ -132,26 +105,11 @@ export default function Home() {
     <>
       <Header />
       <Hero cars={heroCars} />
-      <SideNav items={[['lot', 'On the lot'], ...(spot ? [['featured', 'Featured']] : []), ['services', 'Services'], ['visit', 'Visit']]} />
 
       <main>
         <Makes vehicles={forSale} />
 
-        <section className="section lot-section" id="lot">
-          <Reveal className="section-head wrap">
-            <h2>On the lot</h2>
-            <TLink className="more" to="/inventory">All {forSale.length || ''} cars <Arrow /></TLink>
-          </Reveal>
-          <Reveal delay={80}>
-            <Rail label="Cars on the lot">
-              {loading
-                ? [0, 1, 2, 3].map((i) => <TileGhost key={i} />)
-                : forSale.map((v) => <Tile key={v.id} v={v} />)}
-            </Rail>
-          </Reveal>
-        </section>
-
-        {spot && <Spotlight v={spot} />}
+        {reel.length > 0 && <LotReel cars={reel} total={forSale.length} />}
 
         {any3d && (
           <section className="section wrap how">

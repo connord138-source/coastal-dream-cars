@@ -83,8 +83,16 @@ export function Header({ over = false }) {
   )
 }
 
+const wilmingtonTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })
+
 export function Visit() {
-  const [now] = useState(showroomNow)
+  const [now, setNow] = useState(showroomNow)
+  const [clock, setClock] = useState(wilmingtonTime)
+  // The showroom's clock, and whether it is open, kept current while the page stays open.
+  useEffect(() => {
+    const t = setInterval(() => { setClock(wilmingtonTime()); setNow(showroomNow()) }, 30_000)
+    return () => clearInterval(t)
+  }, [])
   return (
     <section className="visit wrap" id="visit">
       <Reveal className="visit-lead">
@@ -96,7 +104,7 @@ export function Visit() {
         </div>
       </Reveal>
       <Reveal className="visit-hours" delay={90}>
-        <p className={`status ${now.open ? 'open' : ''}`}><i />{now.label}</p>
+        <p className={`status ${now.open ? 'open' : ''}`}><i />{now.label}<span className="hud">{clock} in Wilmington</span></p>
         <dl>
           {SITE.hours.map(([d, h], i) => (
             <div key={d} className={i === now.row ? 'today' : ''}><dt>{d}</dt><dd>{h}</dd></div>

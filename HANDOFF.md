@@ -13,11 +13,15 @@ This repo is a working setup, not a finished design. The current look is a place
 
 ## How the public site moves
 
-- `src/lib/motion.jsx` holds all of it: smooth wheel scrolling (Lenis, off for `/staff` and for reduced-motion users), `TLink` (a link that runs a browser view transition, so a car's photo travels from its card to the vehicle page), `withTransition` (inventory grid reflows on filter and sort), and `Reveal` (fade up on scroll).
+The approach follows the Scrolltide AI Studio skill (github.com/scrolltide/ai-studio-skill): one moment the scroll performs, everything else quiet.
+
+- **The scroll moment** is the lot reel on the home page (`src/components/LotReel.jsx`): a tall section with a pinned child, where scrolling down walks the first six cars past a focus line. Keep it the only scroll-driven stage on the page.
+- `src/lib/motion.jsx` runs one `requestAnimationFrame` loop for the public site: Lenis advances, then each section subscribed with `drive(section, render)` writes its own styles. Nothing a section does while scrolling goes through React state, and no CSS transition sits on a property the loop writes. Under reduced motion Lenis is off but the reel still follows the scrollbar.
+- `TLink` runs a browser view transition, so a car's photo travels from its card to the vehicle page; `withTransition` reflows the inventory grid; `Reveal` fades sections up once.
 - Each car photo carries `view-transition-name: car-<slug>`. A slug must appear once per page or the transition is skipped, so do not show the same car twice in card form on one page.
-- Cards flip through a car's first five photos under the cursor. The extra photos are fetched only after the first hover.
-- The home hero is a WebGL scene (`src/components/HeroStage.jsx`, plain WebGL, no library): featured cars as textures with a shader wipe, slow push-in and cursor parallax. It caps pixel ratio at 1.5, stops drawing off screen or in a background tab, and falls back to the CSS slideshow when WebGL is missing, fails, or the visitor prefers reduced motion. Photos must be served with CORS headers; the old host and Supabase Storage both do.
-- `useScrollVar` writes an element's scroll progress to `--p` for CSS to use (makes strip, spotlight). `ScrollProgress` is the line across the top. `SideNav` is the home page's section markers.
+- The home hero is a WebGL scene (`src/components/HeroStage.jsx`, plain WebGL): featured cars with a shader wipe and cursor parallax. It caps pixel ratio at 1.5, stops drawing off screen, and falls back to a CSS slideshow without WebGL or under reduced motion. Photos must be served with CORS headers; Supabase Storage does.
+- Small mono capitals (`.hud`, JetBrains Mono) are the voice for readouts and labels: counters, makes, spec labels, the showroom clock.
+- To check a change, run the skill's `scripts/scrollshot.mjs` against the dev server and look at every checkpoint on desktop and phone, not only the top of the page.
 - Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
 - `useVehicles` caches the last inventory fetch so page changes render at once.
 

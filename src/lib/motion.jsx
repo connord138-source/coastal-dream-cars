@@ -6,18 +6,51 @@ import { Link, useNavigate } from 'react-router-dom'
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/* ---------- smooth scrolling ---------- */
+/* ---------- the scroll engine ---------- */
+// One requestAnimationFrame loop runs the page: Lenis advances first, then every scroll-driven
+// section reads its own position and writes styles straight onto its elements. Nothing a
+// section does while scrolling goes through React state, so the page never re-renders mid-scroll.
 
 let lenis = null
+let running = false
+const frames = new Set()
 
-/** Eased wheel scrolling for the public site. Touch devices keep their native scroll. */
+export const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v))
+/** Where v sits between a and b, clamped to 0..1. The unit every scroll beat is written in. */
+export const range = (v, a, b) => clamp((v - a) / (b - a))
+
+/** Start the loop for the public site. Wheel scrolling is eased unless the visitor prefers reduced motion. */
 export function startSmoothScroll() {
-  if (lenis || reducedMotion()) return () => {}
-  lenis = new Lenis({ lerp: 0.12 })
+  if (running) return () => {}
+  running = true
+  if (!reducedMotion()) lenis = new Lenis({ lerp: 0.09 })
   let frame
-  const tick = (t) => { lenis.raf(t); frame = requestAnimationFrame(tick) }
+  const tick = (t) => { lenis?.raf(t); frames.forEach((fn) => fn(t)); frame = requestAnimationFrame(tick) }
   frame = requestAnimationFrame(tick)
-  return () => { cancelAnimationFrame(frame); lenis.destroy(); lenis = null }
+  return () => { cancelAnimationFrame(frame); lenis?.destroy(); lenis = null; running = false }
+}
+
+export function onFrame(fn) {
+  frames.add(fn)
+  return () => frames.delete(fn)
+}
+
+/**
+ * Run render(p) for a tall section whose child is pinned with position: sticky. p is 0 when the
+ * section's top meets the top of the screen and 1 as the pinned child is about to let go.
+ * Only runs while the section is on screen and only when p has moved.
+ */
+export function drive(section, render) {
+  let last = -1
+  return onFrame(() => {
+    const rect = section.getBoundingClientRect()
+    const vh = window.innerHeight
+    if (rect.bottom < 0 || rect.top > vh) return
+    const p = clamp(-rect.top / Math.max(1, rect.height - vh))
+    if (Math.abs(p - last) < 0.00005) return
+    last = p
+    render(p)
+  })
 }
 
 export function jumpTo(target) {
@@ -99,32 +132,6 @@ export function Reveal({ as: Tag = 'div', className = '', delay = 0, children, .
       {children}
     </Tag>
   )
-}
-
-/**
- * Writes how far an element has travelled through the viewport to `--p` on it:
- * 0 as its top reaches the bottom of the screen, 1 as its bottom leaves the top.
- * CSS does the rest. Idle while the element is off screen.
- */
-export function useScrollVar(ref) {
-  useEffect(() => {
-    const el = ref.current
-    if (!el || reducedMotion()) return
-    let frame = 0
-    let live = false
-    const write = () => {
-      frame = 0
-      const r = el.getBoundingClientRect()
-      const p = (window.innerHeight - r.top) / (window.innerHeight + r.height)
-      el.style.setProperty('--p', Math.max(0, Math.min(1, p)).toFixed(4))
-    }
-    const onScroll = () => { if (live && !frame) frame = requestAnimationFrame(write) }
-    const io = new IntersectionObserver(([e]) => { live = e.isIntersecting; onScroll() }, { rootMargin: '10% 0px' })
-    io.observe(el)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => { io.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
-  }, [ref])
 }
 
 /** A hairline across the top of the screen that fills as the page is read. */
