@@ -144,6 +144,62 @@ export async function sendInquiry(inquiry) {
   if (error) throw error
 }
 
+const BY_HAND = { show: false, message: 'We will value your car by hand and be in touch.' }
+
+/**
+ * Save a "Value your car" lead and ask for a market estimate. The `valuation` edge function does
+ * both, in that order, and answers with what the shopper may be shown. If the function cannot be
+ * reached the lead is saved directly instead, so it is never lost.
+ */
+export async function requestValuation(lead) {
+  if (!DEMO) {
+    try {
+      const { data, error } = await supabase.functions.invoke('valuation', { body: lead })
+      if (!error && data?.saved) return data.customer ?? BY_HAND
+    } catch { /* fall through to a direct save */ }
+  }
+  await sendInquiry({
+    name: lead.name, email: lead.email, phone: lead.phone,
+    vehicle: `Valuation: ${lead.car || lead.vin || 'car not named'}`,
+    message: [`Plan: ${lead.plan}.`, `VIN ${lead.vin || 'not given'}.`, `${lead.mileage || '?'} miles.`, `Condition: ${lead.condition}.`, lead.notes].filter(Boolean).join(' '),
+  })
+  return BY_HAND
+}
+
+/** One turn with the site's concierge. The conversation itself is kept by the `concierge` edge function. */
+export async function askConcierge(body) {
+  const { data, error } = await supabase.functions.invoke('concierge', { body })
+  if (error || !data?.reply) throw error ?? new Error('no reply')
+  return data
+}
+
+const AGENT_ERRORS = {
+  not_configured: 'The agents have no Anthropic key yet.', staff_only: 'Only signed-in staff can use the agents.',
+  busy: 'The model is busy. Try again in a minute.', declined: 'The model declined that request.',
+}
+/** Ask one of the back-office agents (front_desk, inventory, manager). Returns its result; it changes nothing by itself. */
+export async function runAgent(agent, payload = {}) {
+  const { data, error } = await supabase.functions.invoke('staff-agents', { body: { agent, ...payload } })
+  if (error) {
+    const code = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(AGENT_ERRORS[code] ?? 'The agent could not answer. Try again.')
+  }
+  return data.result
+}
+
+export async function latestBriefing() {
+  const { data, error } = await supabase.from('briefings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/** Concierge conversations, newest first. Staff only. */
+export async function listConversations() {
+  const { data, error } = await supabase.from('concierge_conversations').select('*').order('updated_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return data
+}
+
 export async function listInquiries() {
   if (DEMO) {
     try { return JSON.parse(localStorage.getItem('cdc.inquiries') || '[]') } catch { return [] }
@@ -160,7 +216,7 @@ export async function getSession() {
     try { return sessionStorage.getItem('cdc.staff') ? { email: 'demo@coastaldreamcars.com' } : null } catch { return null }
   }
   const { data } = await supabase.auth.getSession()
-  return data.session ? { email: data.session.user.email } : null
+  return data.session ? { email: data.session.user.email, id: data.session.user.id } : null
 }
 
 export async function signIn(email, password) {
@@ -170,7 +226,13 @@ export async function signIn(email, password) {
   }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
-  return { email: data.user.email }
+  return { email: data.user.email, id: data.user.id }
+}
+
+export async function changePassword(password) {
+  if (DEMO) return
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
 }
 
 export async function signOut() {

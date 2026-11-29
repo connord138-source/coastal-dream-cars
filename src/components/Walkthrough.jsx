@@ -36,7 +36,7 @@ const Walkthrough = forwardRef(function Walkthrough({ scan, className = '', staf
     let disposed = false
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setClearColor(0x0c1719)
+    renderer.setClearColor(0x07090c)
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import mark from '../assets/logo-mark.webp'
+import sign from '../assets/logo-sign.webp'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
 import {
-  DEMO, deleteVehicle, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
+  changePassword, DEMO, deleteVehicle, runAgent, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
   saveVehicle, signIn, signOut, title, uploadFile,
 } from '../lib/store'
 
@@ -34,6 +37,7 @@ function Login({ onDone }) {
   }
   return (
     <div className="login">
+      <img className="login-sign" src={sign} alt="Coastal Dream Cars" width="1320" height="440" />
       <form className="panel form" onSubmit={submit}>
         <h1 style={{ fontSize: '1.75rem' }}>Staff sign in</h1>
         {DEMO && <p className="notice warn small">Preview mode. Any email and password will sign you in, and changes stay in this browser.</p>}
@@ -63,7 +67,7 @@ function Listings() {
     <>
       <div className="section-head" style={{ marginBottom: 0 }}>
         <h1>Listings</h1>
-        <Link className="btn" to="/staff/new">Add a car</Link>
+        <Link className="btn" to="/admin/inventory/new">Add a car</Link>
       </div>
       {rows === null ? <p className="quiet">Loading.</p> : rows.length === 0 ? (
         <p className="notice" style={{ marginTop: '1.5rem' }}>No cars yet. Add the first one to put it on the site.</p>
@@ -75,12 +79,12 @@ function Listings() {
               {rows.map((v) => (
                 <tr key={v.id}>
                   <td><Photo photo={v.photos?.[0]} size="thumb" alt="" /></td>
-                  <td><Link to={`/staff/${v.id}`}><b>{title(v)}</b></Link><div className="small quiet">{v.vin}</div></td>
+                  <td><Link to={`/admin/inventory/${v.id}/edit`}><b>{title(v)}</b></Link><div className="small quiet">{v.vin}</div></td>
                   <td>{v.stock}</td>
                   <td>{money(v.price)}</td>
                   <td style={{ textTransform: 'capitalize' }}>{v.status}</td>
                   <td>{scanTag(v)}</td>
-                  <td><Link className="link" to={`/staff/${v.id}`}>Edit</Link></td>
+                  <td><Link className="link" to={`/admin/inventory/${v.id}/edit`}>Edit</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -101,12 +105,40 @@ function Listings() {
 
 /* ---------- inquiries ---------- */
 
+/** What SpecScan said about a "Value your car" lead. Staff detail only; the shopper saw one figure or none. */
+function Valuation({ v }) {
+  if (!v) return null
+  const s = v.staff
+  if (!s) {
+    const why = {
+      specscan_key_not_set: 'SpecScan is not connected yet (no partner key set).',
+      no_vin_or_mileage: 'No VIN or mileage was given, so it was not priced.',
+      daily_cap: 'Today\'s SpecScan valuations are used up.', monthly_cap: 'This month\'s SpecScan valuations are used up.',
+      timeout: 'SpecScan did not answer in time.',
+    }[v.skipped ?? v.failed] ?? `SpecScan could not price it (${v.failed ?? v.skipped ?? 'unknown'}).`
+    return <div className="valuation"><span className="hud">SpecScan</span>{why} Value this one by hand.</div>
+  }
+  const e = s.estimates ?? {}
+  const row = (label, x) => x && <span>{label}: <b>{x.amount != null ? money(x.amount) : 'no estimate'}</b>{x.reason ? ` (${x.reason})` : ''}</span>
+  return (
+    <div className="valuation">
+      <span className="hud">SpecScan{s.reused ? ', reused' : ''}</span>
+      <span>Market value: <b>{money(s.market_value)}</b>, {money(s.range_low)} to {money(s.range_high)} ({s.confidence} confidence, {s.listings} listings)</span>
+      {row('Trade in', e.trade_in)}{row('Buy', e.sell)}{row('Consign', e.consign)}
+      <span>{v.customer?.show ? <>Customer was shown <b>{money(v.customer.amount)}</b> ({v.customer.label}).</> : <>Customer was shown no figure{s.withheld?.length ? `: ${s.withheld.join(', ')}` : ''}.</>}</span>
+      {[...(s.notes ?? []), ...(s.cautions ?? [])].map((n) => <span key={n} className="quiet">{n}</span>)}
+      {s.specscan_url && <a className="link" href={s.specscan_url} target="_blank" rel="noreferrer">Open on SpecScan</a>}
+    </div>
+  )
+}
+
+
 function Inquiries() {
   const [rows, setRows] = useState(null)
   useEffect(() => { listInquiries().then(setRows) }, [])
   return (
     <>
-      <h1>Messages</h1>
+      <h1>Website messages</h1>
       {rows === null ? <p className="quiet">Loading.</p> : rows.length === 0 ? (
         <p className="notice" style={{ marginTop: '1.5rem' }}>No messages yet. Questions sent from a car's page and the sell form land here.</p>
       ) : (
@@ -119,7 +151,7 @@ function Inquiries() {
                   <td className="small">{new Date(m.created_at).toLocaleString()}</td>
                   <td><b>{m.name}</b><div className="small">{m.email}</div><div className="small">{m.phone}</div></td>
                   <td>{m.vehicle}</td>
-                  <td>{m.message}</td>
+                  <td>{m.message}<Valuation v={m.valuation} /></td>
                 </tr>
               ))}
             </tbody>
@@ -265,7 +297,7 @@ function ScanEditor({ v, set, busy, setBusy, setError }) {
 function Editor() {
   const { id } = useParams()
   const nav = useNavigate()
-  const isNew = id === 'new'
+  const isNew = !id // /admin/inventory/new has no id; /admin/inventory/:id/edit does
   const [v, set] = useState(isNew ? BLANK : null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -309,7 +341,7 @@ function Editor() {
       const row = await saveVehicle({ ...v, year: num(v.year), price: num(v.price), was_price: num(v.was_price), mileage: num(v.mileage) })
       set(row)
       setSaved(true)
-      if (isNew) nav(`/staff/${row.id}`, { replace: true })
+      if (isNew) nav(`/admin/inventory/${row.id}/edit`, { replace: true })
     } catch (err) {
       setError(`The listing was not saved (${err.message}). Your changes are still on this page.`)
     }
@@ -318,7 +350,7 @@ function Editor() {
   const remove = async () => {
     if (!confirmDelete) return setConfirmDelete(true)
     await deleteVehicle(v.id)
-    nav('/staff')
+    nav('/admin/inventory')
   }
 
   return (
@@ -367,6 +399,7 @@ function Editor() {
               <textarea value={v.description ?? ''} onChange={(e) => set({ ...v, description: e.target.value })} />
               <small>Confirmed details only. This is the first thing shoppers read under the price.</small>
             </label>
+            {!DEMO && <ListingCheck v={v} use={(description) => { setSaved(false); set({ ...v, description }) }} />}
             <label className="field">
               <span>Equipment and history, one item per line</span>
               <textarea
@@ -434,29 +467,124 @@ function Editor() {
 
 /* ---------- shell ---------- */
 
+/* ---------- listing check ---------- */
+
+/** The inventory agent's check of the listing as it stands in the editor, saved or not. */
+function ListingCheck({ v, use }) {
+  const [state, setState] = useState(null) // null | 'busy' | { result } | { error }
+  const check = async () => {
+    setState('busy')
+    try { setState({ result: await runAgent('inventory', { vehicle: v }) }) } catch (e) { setState({ error: e.message }) }
+  }
+  const r = state?.result
+  return (
+    <div className="agent">
+      <div className="agent-head">
+        <span className="hud">Inventory agent</span>
+        <button type="button" className="btn sm ghost" disabled={state === 'busy'} onClick={check}>{state === 'busy' ? 'Checking the listing' : r ? 'Check again' : 'Check this listing'}</button>
+      </div>
+      {state?.error && <p className="notice err small" role="alert">{state.error}</p>}
+      {!state && <p className="quiet small">Checks the details for gaps and contradictions and drafts a description from what is entered. It adds nothing that is not in the listing.</p>}
+      {r && (
+        <>
+          {r.issues.length === 0 ? <p className="small">Nothing to fix.</p> : (
+            <ul className="agent-list">{r.issues.map((x, i) => <li key={i}><b>{x.field.replace(/_/g, ' ')}</b><span className="small quiet">{x.problem}</span></li>)}</ul>
+          )}
+          <div className="draft">
+            <span className="hud">Suggested description</span>
+            <p>{r.suggested_description}</p>
+            <div className="btn-row"><button type="button" className="btn sm" onClick={() => use(r.suggested_description)}>Use this description</button></div>
+          </div>
+          {r.left_out.length > 0 && <p className="small quiet">Worth adding if true: {r.left_out.join('; ')}.</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ---------- account ---------- */
+
+function Account({ email }) {
+  const [state, setState] = useState(null) // null | 'busy' | 'done' | an error message
+  const submit = async (e) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    const f = new FormData(form)
+    if (f.get('password') !== f.get('again')) return setState('The two passwords do not match.')
+    setState('busy')
+    try {
+      await changePassword(f.get('password'))
+      form.reset()
+      setState('done')
+    } catch (err) {
+      setState(err.message || 'The password was not changed. Try again.')
+    }
+  }
+  return (
+    <>
+      <h1>Account</h1>
+      <form className="panel form" style={{ maxWidth: '28rem', marginTop: '1.5rem' }} onSubmit={submit}>
+        <p className="small quiet">Signed in as {email}</p>
+        <label className="field"><span>New password</span><input name="password" type="password" autoComplete="new-password" minLength={8} required /><small>At least 8 characters.</small></label>
+        <label className="field"><span>New password again</span><input name="again" type="password" autoComplete="new-password" minLength={8} required /></label>
+        {state === 'done' && <p className="notice" role="status">Password changed. Use it the next time you sign in.</p>}
+        {state && state !== 'done' && state !== 'busy' && <p className="notice err" role="alert">{state}</p>}
+        <div><button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Saving' : 'Change password'}</button></div>
+      </form>
+    </>
+  )
+}
+
 export default function Staff() {
   const [session, setSession] = useState(undefined)
   useEffect(() => { getSession().then(setSession) }, [])
   if (session === undefined) return null
   if (!session) return <Login onDone={setSession} />
+  const who = { id: session.id ?? null, name: session.email }
+  const crm = (screen) => (DEMO ? <p className="notice warn">The CRM needs the database. Connect Supabase to use it.</p> : screen)
+  const item = ({ isActive }) => (isActive ? 'on' : '')
   return (
     <div className="staff">
       {DEMO && <div className="demo-flag">Preview mode: changes are saved in this browser only until the database is connected.</div>}
-      <div className="staff-bar">
-        <Link to="/staff" className="wordmark">Coastal Dream Cars<span>Staff</span></Link>
-        <nav>
-          <Link to="/staff">Listings</Link>
-          <Link to="/staff/messages">Messages</Link>
-          <Link to="/">View site</Link>
-          <button className="btn sm on-dark" onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
-        </nav>
-      </div>
-      <div className="staff-main">
-        <Routes>
-          <Route index element={<Listings />} />
-          <Route path="messages" element={<Inquiries />} />
-          <Route path=":id" element={<Editor />} />
-        </Routes>
+      <div className="staff-shell">
+        <aside className="staff-side">
+          <Link to="/admin" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Admin</span></div></Link>
+          {/* Addresses match the old site's admin, so staff bookmarks keep working. */}
+          <nav aria-label="Admin">
+            <span className="hud">CRM</span>
+            <NavLink className={item} to="/admin/crm/today">Today</NavLink>
+            <NavLink className={item} to="/admin/crm/leads">Leads</NavLink>
+            <NavLink className={item} to="/admin/crm/pipeline">Pipeline</NavLink>
+            <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
+            <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
+            <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
+            <span className="hud">Site</span>
+            <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
+            <NavLink className={item} to="/admin/leads">Website messages</NavLink>
+            <span className="hud">You</span>
+            <NavLink className={item} to="/admin/account">Account</NavLink>
+            <Link to="/">View site</Link>
+            <button onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
+          </nav>
+        </aside>
+        <div className="staff-main">
+          <Routes>
+            <Route index element={<Navigate to="/admin/crm/today" replace />} />
+            <Route path="crm/today" element={crm(<Today who={who} />)} />
+            <Route path="crm/leads" element={crm(<Leads who={who} />)} />
+            <Route path="crm/pipeline" element={crm(<Pipeline who={who} />)} />
+            <Route path="crm/customers" element={crm(<Customers />)} />
+            <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
+            <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="concierge" element={crm(<ConciergeLog />)} />
+            <Route path="inventory" element={<Listings />} />
+            <Route path="inventory/new" element={<Editor />} />
+            <Route path="inventory/:id/edit" element={<Editor />} />
+            <Route path="leads" element={<Inquiries />} />
+            <Route path="account" element={<Account email={session.email} />} />
+            <Route path="*" element={<Navigate to="/admin/crm/today" replace />} />
+          </Routes>
+        </div>
       </div>
     </div>
   )

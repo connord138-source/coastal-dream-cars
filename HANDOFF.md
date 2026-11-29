@@ -5,24 +5,77 @@ This repo is a working setup, not a finished design. The current look is a place
 ## What exists
 
 - Vite + React. Three.js + `@sparkjsdev/spark` for Gaussian-splat 3D walkthroughs.
-- Public pages: home, inventory, vehicle page, sell your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
+- Public pages: home, inventory, vehicle page, value your car. Staff tools at `/admin`: CRM, listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
 - `src/lib/store.js` is the only data layer. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` set it uses Supabase; without them it runs in preview mode from `src/lib/seed.js`, with edits kept in the browser.
-- Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. The schema in `supabase/migrations/0001_init.sql` is applied and 12 cars are seeded. Access is controlled by the `public.staff` table. No staff users exist yet.
+- Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. Both files in `supabase/migrations/` are applied and 12 cars are seeded. Access is controlled by the `public.staff` table.
 - `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
 - `VITE_PREVIEW=1` builds a self-contained preview (in-memory routing, test model attached to the first car). Do not use it for the real deploy.
 
+## How the public site moves
+
+House style and checks borrow from the Scrolltide AI Studio skill (github.com/scrolltide/ai-studio-skill): one accent, mono readouts, soft ease-out entrances, and checking a page at points all the way down.
+
+- **On the lot** is a showroom (`src/components/Showroom.jsx`): one stage and the whole lot listed beside it. Pointing at a car in the list puts it on the stage with a WebGL wipe; the thumbnails switch between that car's first four photos. A sideways scroll reel was tried here and dropped because it read as a slideshow.
+- **Scans fit the same stage.** A car with `scan.splat` gets a 3D tag in the list, sorts to the top, and its stage gains a Photos / Walk around in 3D switch that loads the walkthrough viewer in the same frame. Checked with the preview build's test model (`VITE_PREVIEW=1`, no Supabase variables); no real scan exists yet.
+- Smooth wheel scrolling is Lenis, started in `src/lib/motion.jsx` for the public site only and off under reduced motion. No section is pinned or scroll-driven.
+- `TLink` runs a browser view transition, so a car's photo travels from its card to the vehicle page; `withTransition` reflows the inventory grid; `Reveal` fades sections up once.
+- Each car photo carries `view-transition-name: car-<slug>`. A slug must appear once per page or the transition is skipped, so do not show the same car twice in card form on one page.
+- The home hero is a WebGL scene (`src/components/HeroStage.jsx`, plain WebGL): featured cars with a shader wipe and cursor parallax. It caps pixel ratio at 1.5, stops drawing off screen, and falls back to a CSS slideshow without WebGL or under reduced motion. Photos must be served with CORS headers; Supabase Storage does.
+- Small mono capitals (`.hud`, JetBrains Mono) are the voice for readouts and labels: counters, makes, spec labels, the showroom clock.
+- To check a change, run that skill's `scripts/scrollshot.mjs` against the dev server and look at every checkpoint on desktop and phone, not only the top of the page.
+- Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
+- `useVehicles` caches the last inventory fetch so page changes render at once.
+
+## Rebuilding the old Base44 site
+
+The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is being rebuilt here in full, addresses included. Mapped from its public code on 2026-11-29: 21 admin screens, 18 record types, 24 server functions, Stripe deposits, calendar sync, an AI concierge chat. Its server functions and data have not been seen yet (sign-in was refused; an export is needed).
+
+- Done: the staff tools live at `/admin` (`/admin/inventory`, `/admin/inventory/new`, `/admin/inventory/:id/edit`, `/admin/leads`), and the public addresses match the old site: `/sell-your-car`, `/about`, `/contact`, `/previously-sold`. `/staff`, `/login`, `/sell` and `/value` redirect.
+- Old vehicle links used Base44 record ids (`/inventory/<id>`); ours use slugs. They cannot be mapped until the data export arrives.
+- Done: CRM core at `/admin/crm/...` (Today, Leads, Pipeline, Customers, one customer, Tasks). Tables are in `supabase/migrations/0004_crm.sql` and use the old CRM's field names and option lists, so its export can be imported as is. Screens are `src/pages/admin/Crm.jsx`, data calls `src/lib/crm.js`. Every row saved to `inquiries` (car pages, contact, valuation) is turned into a customer, an opportunity and a first activity by the `inquiry_to_crm` trigger; repeat visitors are matched on email, then phone. Run end to end against the live database on 2026-11-29.
+- The activity log has an `actor` column (`staff`, `system`, `agent`). Agents must write there so staff can see what they did.
+- Still to build, in order: the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
+- Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
+
+## Agents
+
+Approved team: concierge (site chat), front desk (lead triage and replies), payments (watches Stripe, prepares actions), credit desk, inventory, manager (daily briefing). Standing rules: no agent is given Social Security numbers, dates of birth or licence numbers, and none may refund, capture or release money without a staff click. Every agent writes to `activities` with `actor = 'agent'`.
+
+- Built: the concierge. `supabase/functions/concierge/index.ts` runs a Claude Opus 5.5 tool loop on the Messages API (three tools: search inventory, read one listing, save a lead). Conversations are stored whole in `concierge_conversations` and shown at `/admin/concierge`; a saved lead goes through `inquiries` into the CRM as source "Concierge Chat", with a task when the visitor wants a visit or a call. The widget is `src/components/Concierge.jsx`.
+- Limits: 40 visitor messages a conversation, 1,500 characters a message, 8 new conversations an hour from one address. Effort is `low`; refusals fall back server-side.
+- The key is the function secret `ANTHROPIC-KEY` (falling back to `ANTHROPIC_KEY`, then `ANTHROPIC_API_KEY`). It must be a key created inside a workspace; an organisation-level key is rejected.
+- Tested live on 2026-11-29: inventory answers, a listing question it could not answer (it said so and offered a check by VIN), refusing to negotiate or quote payments, lead capture with a visit task, a second save in one conversation becoming an update, refusing a Social Security number, an instruction-override attempt and an off-topic question. About 2 cents a visitor message.
+- Known gap: when the concierge saves a second time in one conversation, the stored `lead.wants` is overwritten by the newer one (the CRM keeps both notes).
+- Built: front desk, inventory and manager, in `supabase/functions/staff-agents/index.ts` (signed-in staff only; one Claude Opus 5.5 request each, returning a fixed shape). None of them sends, publishes or changes a record; staff apply suggestions with a click.
+  - Front desk: on a lead (customer page, Opportunities), reads the lead, history and listing and returns a read, a rating, a next step, a task and a draft reply. Stored in `opportunities.metadata.front_desk` and logged as an agent activity. It is not shown date of birth.
+  - Inventory: in the listing editor, checks the record for gaps and contradictions and drafts a description from the entered facts only.
+  - Manager: on Today, writes a briefing from open leads, tasks, concierge chats and inventory into `briefings`. On request only; nothing runs on a schedule yet.
+  - Tested live 2026-11-29 with test leads, about 10 to 14 seconds a request.
+- Not built: payments and credit desk (they wait on Stripe and credit applications). Front desk cannot send email until an email service is chosen; today it drafts and staff send.
+
+## Valuation page and SpecScan
+
+- `/sell-your-car` (with `/value` and `/sell` redirecting to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
+- The page calls the `valuation` edge function (`supabase/functions/valuation/index.ts`, deployed with JWT checking off because the form is public). The function saves the lead first, then calls SpecScan's partner endpoint with the secret `SPECSCAN_PARTNER_KEY`, and returns only SpecScan's `customer` block. The staff detail is saved in `inquiries.valuation` and shown under the message in the staff tools.
+- The figure is an estimate, never an "offer": the label and terms line come from SpecScan and are shown as given. With no figure the page says the car will be valued by hand.
+- Shoppers can insert messages but cannot write `inquiries.valuation` (column grants in migration 0003).
+- To switch it on: set `SPECSCAN_PARTNER_KEY` under Edge Functions > Secrets in this Supabase project, and set the dealership's three numbers in SpecScan. Until then every lead is saved and marked "value by hand".
+- Checked: the function with no key set, input validation, the page end to end, and how a shown estimate renders using the example answer from SpecScan's document. Not checked: a real priced answer from SpecScan, which needs the key.
+- The request and answer format is SpecScan's `PARTNER-VALUES.md` (worker V24.21). The rule below still stands: this project calls SpecScan, it never touches SpecScan's code or database.
+
 ## Priorities, in order
 
-1. Rebrand to the dealership's real identity. The logo is in `public/brand/logo-neon.png`: electric blue neon with a white core, red for "Auto Sales". Dark theme: near-black base, that blue as the brand colour, the red as a small accent. Sample exact values from the file. It must look professional and hand-built, not AI-generated or templated. The current Base44 site is what this replaces. Every page needs the high-tech feel, the vehicle pages most of all, not only the home page.
-2. Verify listing photos load. They hotlink the old site's image host (`media.base44.com`) and have never been seen rendering. Then migrate them into the Supabase `photos` bucket so nothing depends on the old site.
-3. Wire up `.env`, create Connor's staff user, and test the staff flow end to end against the live database. It has never been tested against it.
-4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
+1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `public/brand/logo-neon.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
+2. Done: all 112 listing photos are in the Supabase `photos` bucket at two sizes (224 files, 35 MB) and every listing points at them; nothing loads from the old site. `scripts/migrate_photos.py` did the copy. The full-size originals (about 5 MB each) were not copied and still live only on the old host.
+3. Done: `.env` is wired up locally (gitignored). The staff account is `team@coastaldreamcars.com`. The staff flow was run end to end against the live database on 2026-11-28: sign in, add a draft, upload a photo, publish, edit, shopper message arrives, delete, change password. Staff change their password at `/admin/account`.
+4. Deploy on Cloudflare Workers static assets (build `npm run build`, deploy `npx wrangler deploy`, settings in `wrangler.jsonc`). The Cloudflare project `coastal-dream-cars` exists and is connected to this repo; its first build on 2026-11-29 failed on the old `_redirects` file, since replaced by `not_found_handling` in `wrangler.jsonc`. The `VITE_` variables must be set as build variables there.
 5. Build the virtual showroom viewer for vehicle pages (direction agreed with Connor on 2026-11-28, replacing the scan-first plan):
    - A modelled room, not the real showroom: dark space, white platform under the car, hexagonal ceiling lights, the neon logo on the back wall. Build it in Three.js.
-   - On the platform, a 3D model of the car that the shopper rotates. Clickable hotspots on the model (wheels, interior, engine bay, paint) open the actual listing photos of that part. Staff place hotspots and link them to photos in `/staff`.
+   - On the platform, a 3D model of the car that the shopper rotates. Clickable hotspots on the model (wheels, interior, engine bay, paint) open the actual listing photos of that part. Staff place hotspots and link them to photos in `/admin`.
    - The full set of real photos (typically 30 to 40 per car) also sits on the same page.
    - Open question, not solved: where each car's 3D model comes from. 30 to 40 listing photos cannot produce an accurate reconstruction. Options are an AI image-to-3D model (plausible shape, invented detail, not the real car; Connor's Higgsfield account is on the free plan with no credits), a purchased or licensed model per make and model, or a real walkaround capture (150+ stills or a video). Whatever is used, label the model as a representation and let the photos carry accuracy. Never present a generated model as the actual car.
    - The existing Gaussian-splat viewer (`src/components/Walkthrough.jsx`) and staff scan tools stay as the path for real captures.
+   - Already in place for it: the home page's showroom stage (`src/components/Showroom.jsx`) and the vehicle page stage each hold either photos or a 3D viewer in one frame, switched by a tab. The modelled room would mount there.
 6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).
 
 ## Rules

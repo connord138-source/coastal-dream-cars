@@ -2,8 +2,8 @@
 
 Public site, 3D walkthrough viewer and staff tools for coastaldreamcars.com.
 
-- **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployable to Cloudflare Pages.
-- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), sell your car, staff (`/staff`).
+- **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployed on Cloudflare Workers (static assets).
+- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), value your car (`/sell-your-car`), about, contact, previously sold, staff (`/admin`).
 
 ## Run it
 
@@ -12,21 +12,23 @@ npm install
 npm run dev
 ```
 
-With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.js` are the inventory, any email/password signs in at `/staff`, and edits and uploads stay in that browser.
+With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.js` are the inventory, any email/password signs in at `/admin`, and edits and uploads stay in that browser.
 
 ## Connect the database
 
 1. Create a Supabase project.
-2. Run `supabase/migrations/0001_init.sql`, then `supabase/seed.sql`, in the SQL editor.
+2. Run the files in `supabase/migrations/` in order, then `supabase/seed.sql`, in the SQL editor.
 3. Create each employee under Authentication > Users, then add them to the staff list:
    `insert into public.staff (user_id, name) values ('<user id>', 'Name');`
 4. Copy `.env.example` to `.env` and fill in the project URL and publishable key.
 
 Only people in `public.staff` can add or change listings or read messages; shoppers can read published cars and send messages.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-Build command `npm run build`, output directory `dist`, and the two `VITE_` variables. `public/_redirects` handles page refreshes on deep links.
+The Cloudflare project is a Worker serving static assets, not a Pages project. Build command `npm run build`, deploy command `npx wrangler deploy`. The two `VITE_` variables go under the Worker's Settings > Build > Variables and secrets (they are read at build time, not at run time).
+
+`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop.
 
 ## 3D walkthroughs
 
@@ -42,6 +44,6 @@ The staff page also accepts the raw walkaround video and stores it privately wit
 
 ## Before launch
 
-- Listing photos still load from the old site's image host. Re-upload them through the staff page (or copy them into the `photos` bucket) before the old site is turned off.
+- The full-size original photos still live only on the old site's host. The site does not use them, but download them before the old site is turned off if you want to keep them.
 - Financing and detailing currently link to the phone number; wire them to the credit application and booking flow.
 - The Porsche 911 was listed as AWD in one place and rear-wheel drive in another on the old site; it is entered here as RWD (Carrera). Confirm.
