@@ -28,9 +28,13 @@ House style and checks borrow from the Scrolltide AI Studio skill (github.com/sc
 
 ## Valuation page and SpecScan
 
-- `/value` (and `/sell`, which redirects to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details, and saves them as a message for staff. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
-- After sending, the shopper gets a button that opens their exact car on SpecScan: `https://specscan.net/VIN?vin=<VIN>`.
-- Not built: an offer figure shown on this site. That needs a server-side call from this project to SpecScan (an Edge Function holding a SpecScan API key) and the dealership's rule for turning market value into an offer. This session could not read the SpecScan repos, and the rule below still stands.
+- `/value` (and `/sell`, which redirects to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
+- The page calls the `valuation` edge function (`supabase/functions/valuation/index.ts`, deployed with JWT checking off because the form is public). The function saves the lead first, then calls SpecScan's partner endpoint with the secret `SPECSCAN_PARTNER_KEY`, and returns only SpecScan's `customer` block. The staff detail is saved in `inquiries.valuation` and shown under the message in the staff tools.
+- The figure is an estimate, never an "offer": the label and terms line come from SpecScan and are shown as given. With no figure the page says the car will be valued by hand.
+- Shoppers can insert messages but cannot write `inquiries.valuation` (column grants in migration 0003).
+- To switch it on: set `SPECSCAN_PARTNER_KEY` under Edge Functions > Secrets in this Supabase project, and set the dealership's three numbers in SpecScan. Until then every lead is saved and marked "value by hand".
+- Checked: the function with no key set, input validation, the page end to end, and how a shown estimate renders using the example answer from SpecScan's document. Not checked: a real priced answer from SpecScan, which needs the key.
+- The request and answer format is SpecScan's `PARTNER-VALUES.md` (worker V24.21). The rule below still stands: this project calls SpecScan, it never touches SpecScan's code or database.
 
 ## Priorities, in order
 

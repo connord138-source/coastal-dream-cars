@@ -144,6 +144,28 @@ export async function sendInquiry(inquiry) {
   if (error) throw error
 }
 
+const BY_HAND = { show: false, message: 'We will value your car by hand and be in touch.' }
+
+/**
+ * Save a "Value your car" lead and ask for a market estimate. The `valuation` edge function does
+ * both, in that order, and answers with what the shopper may be shown. If the function cannot be
+ * reached the lead is saved directly instead, so it is never lost.
+ */
+export async function requestValuation(lead) {
+  if (!DEMO) {
+    try {
+      const { data, error } = await supabase.functions.invoke('valuation', { body: lead })
+      if (!error && data?.saved) return data.customer ?? BY_HAND
+    } catch { /* fall through to a direct save */ }
+  }
+  await sendInquiry({
+    name: lead.name, email: lead.email, phone: lead.phone,
+    vehicle: `Valuation: ${lead.car || lead.vin || 'car not named'}`,
+    message: [`Plan: ${lead.plan}.`, `VIN ${lead.vin || 'not given'}.`, `${lead.mileage || '?'} miles.`, `Condition: ${lead.condition}.`, lead.notes].filter(Boolean).join(' '),
+  })
+  return BY_HAND
+}
+
 export async function listInquiries() {
   if (DEMO) {
     try { return JSON.parse(localStorage.getItem('cdc.inquiries') || '[]') } catch { return [] }

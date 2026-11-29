@@ -104,6 +104,34 @@ function Listings() {
 
 /* ---------- inquiries ---------- */
 
+/** What SpecScan said about a "Value your car" lead. Staff detail only; the shopper saw one figure or none. */
+function Valuation({ v }) {
+  if (!v) return null
+  const s = v.staff
+  if (!s) {
+    const why = {
+      specscan_key_not_set: 'SpecScan is not connected yet (no partner key set).',
+      no_vin_or_mileage: 'No VIN or mileage was given, so it was not priced.',
+      daily_cap: 'Today\'s SpecScan valuations are used up.', monthly_cap: 'This month\'s SpecScan valuations are used up.',
+      timeout: 'SpecScan did not answer in time.',
+    }[v.skipped ?? v.failed] ?? `SpecScan could not price it (${v.failed ?? v.skipped ?? 'unknown'}).`
+    return <div className="valuation"><span className="hud">SpecScan</span>{why} Value this one by hand.</div>
+  }
+  const e = s.estimates ?? {}
+  const row = (label, x) => x && <span>{label}: <b>{x.amount != null ? money(x.amount) : 'no estimate'}</b>{x.reason ? ` (${x.reason})` : ''}</span>
+  return (
+    <div className="valuation">
+      <span className="hud">SpecScan{s.reused ? ', reused' : ''}</span>
+      <span>Market value: <b>{money(s.market_value)}</b>, {money(s.range_low)} to {money(s.range_high)} ({s.confidence} confidence, {s.listings} listings)</span>
+      {row('Trade in', e.trade_in)}{row('Buy', e.sell)}{row('Consign', e.consign)}
+      <span>{v.customer?.show ? <>Customer was shown <b>{money(v.customer.amount)}</b> ({v.customer.label}).</> : <>Customer was shown no figure{s.withheld?.length ? `: ${s.withheld.join(', ')}` : ''}.</>}</span>
+      {[...(s.notes ?? []), ...(s.cautions ?? [])].map((n) => <span key={n} className="quiet">{n}</span>)}
+      {s.specscan_url && <a className="link" href={s.specscan_url} target="_blank" rel="noreferrer">Open on SpecScan</a>}
+    </div>
+  )
+}
+
+
 function Inquiries() {
   const [rows, setRows] = useState(null)
   useEffect(() => { listInquiries().then(setRows) }, [])
@@ -122,7 +150,7 @@ function Inquiries() {
                   <td className="small">{new Date(m.created_at).toLocaleString()}</td>
                   <td><b>{m.name}</b><div className="small">{m.email}</div><div className="small">{m.phone}</div></td>
                   <td>{m.vehicle}</td>
-                  <td>{m.message}</td>
+                  <td>{m.message}<Valuation v={m.valuation} /></td>
                 </tr>
               ))}
             </tbody>

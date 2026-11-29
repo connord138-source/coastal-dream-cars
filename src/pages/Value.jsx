@@ -3,21 +3,23 @@ import { Footer, Header } from '../components/Chrome'
 import specscan from '../assets/specscan-logo.png'
 import { Arrow, Reveal } from '../lib/motion'
 import { SITE } from '../lib/site'
-import { sendInquiry } from '../lib/store'
+import { money, requestValuation } from '../lib/store'
 
 // SpecScan opens straight onto a car when its VIN is in the address.
 const specscanFor = (vin) => `https://specscan.net/VIN?vin=${encodeURIComponent(vin)}`
 const VIN = /^[A-HJ-NPR-Z0-9]{17}$/ // a VIN never has I, O or Q
 
+// Plan and condition values are SpecScan's own words for them.
 const PLANS = [
-  ['trade', 'Trade it in', 'Put its value toward a car on our lot.'],
+  ['trade_in', 'Trade it in', 'Put its value toward a car on our lot.'],
   ['sell', 'Sell it to us', 'We buy it outright. Any make, exotic or not.'],
   ['consign', 'Consign it', 'We sell it for you from the showroom.'],
 ]
 const CONDITIONS = [
-  ['Excellent', 'No paintwork, no warning lights, records in hand.'],
-  ['Good', 'Normal wear for its age and miles.'],
-  ['Fair', 'Needs cosmetic or mechanical work.'],
+  ['excellent', 'Excellent', 'Front-line ready. Needs nothing.'],
+  ['good', 'Good', 'Clean, with the wear its age and miles explain.'],
+  ['fair', 'Fair', 'Needs some work: paint, tires or a service.'],
+  ['poor', 'Poor', 'Needs significant work.'],
 ]
 
 /** Looks a VIN up in the public NHTSA decoder so the shopper can see we have the right car. */
@@ -42,8 +44,9 @@ function useDecoded(vin) {
 
 export default function Value() {
   const [step, setStep] = useState(0)
-  const [f, setF] = useState({ vin: '', car: '', mileage: '', plan: 'sell', condition: 'Good', notes: '', name: '', email: '', phone: '' })
+  const [f, setF] = useState({ vin: '', car: '', mileage: '', plan: 'sell', condition: 'good', notes: '', name: '', email: '', phone: '' })
   const [state, setState] = useState(null) // null | 'busy' | 'sent' | an error message
+  const [result, setResult] = useState(null) // what SpecScan lets the shopper see, once sent
   const panel = useRef(null)
   const vin = f.vin.toUpperCase().replace(/[^A-Z0-9]/g, '')
   const vinOk = VIN.test(vin)
@@ -63,19 +66,17 @@ export default function Value() {
     e.preventDefault()
     setState('busy')
     try {
-      const plan = PLANS.find(([id]) => id === f.plan)[1]
-      await sendInquiry({
-        name: f.name, email: f.email, phone: f.phone,
-        vehicle: `Valuation: ${label || 'car not named'}`,
-        message: [`${plan}.`, `VIN ${vinOk ? vin : 'not given'}.`, `${f.mileage || '?'} miles.`, `Condition: ${f.condition}.`, f.notes].filter(Boolean).join(' '),
-      })
+      setResult(await requestValuation({
+        name: f.name, email: f.email, phone: f.phone, car: label, notes: f.notes,
+        vin: vinOk ? vin : '', mileage: f.mileage, plan: f.plan, condition: f.condition,
+      }))
       setState('sent')
     } catch {
       setState(`Your details were not sent. Call ${SITE.phone} or try again.`)
     }
   }
 
-  const steps = ['Your car', 'Your plan', 'Your offer']
+  const steps = ['Your car', 'Your plan', 'Your estimate']
 
   return (
     <>
@@ -85,7 +86,7 @@ export default function Value() {
           <Reveal className="split-lead">
             <h1>What is your car worth?</h1>
             <p>
-              Trading in, selling or consigning: tell us the car and we will come back with a number.
+              Trading in, selling or consigning: tell us the car and get an estimate from today's market.
               We buy any car, exotic or not.
             </p>
             <a className="powered" href="https://specscan.net" target="_blank" rel="noreferrer">
@@ -99,8 +100,21 @@ export default function Value() {
             <div ref={panel}>
               {state === 'sent' ? (
                 <div className="step-in value-done" role="status">
-                  <h2>Your {label || 'car'} is with our buyers.</h2>
-                  <p>We will reply to {f.email} with your offer during business hours.</p>
+                  {result?.show ? (
+                    <>
+                      {/* The label and terms are SpecScan's and are shown as given: an estimate, not an offer. */}
+                      <p className="hud">{result.label}</p>
+                      <p className="estimate">{money(result.amount)}</p>
+                      {result.low != null && result.high != null && <p className="estimate-range">Range {money(result.low)} to {money(result.high)}</p>}
+                      <p className="small quiet">{result.terms}</p>
+                      <p>Your {label || 'car'} is with our buyers. We will reply to {f.email} during business hours.</p>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Your {label || 'car'} is with our buyers.</h2>
+                      <p>{result?.message ?? 'We will value your car by hand and be in touch.'} We will reply to {f.email} during business hours.</p>
+                    </>
+                  )}
                   {vinOk && (
                     <div className="specscan-card">
                       <img src={specscan} alt="SpecScan" width="348" height="140" />
@@ -157,11 +171,11 @@ export default function Value() {
                           </label>
                         ))}
                       </fieldset>
-                      <fieldset className="choices">
+                      <fieldset className="choices four">
                         <legend>What shape is it in?</legend>
-                        {CONDITIONS.map(([name, text]) => (
-                          <label key={name} className="choice">
-                            <input type="radio" name="condition" value={name} checked={f.condition === name} onChange={set('condition')} />
+                        {CONDITIONS.map(([id, name, text]) => (
+                          <label key={id} className="choice">
+                            <input type="radio" name="condition" value={id} checked={f.condition === id} onChange={set('condition')} />
                             <b>{name}</b><span>{text}</span>
                           </label>
                         ))}
@@ -188,8 +202,9 @@ export default function Value() {
                       {state && state !== 'busy' && <p className="notice err" role="alert">{state}</p>}
                       <div className="btn-row">
                         <button type="button" className="btn ghost" onClick={() => go(1)}>Back</button>
-                        <button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Sending' : <>Get my offer <Arrow /></>}</button>
+                        <button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Pricing your car' : <>Get my estimate <Arrow /></>}</button>
                       </div>
+                      {state === 'busy' && <p className="small quiet" role="status">Checking it against the cars for sale right now. This can take up to a minute.</p>}
                     </form>
                   )}
                 </>

@@ -476,7 +476,13 @@ input[type='checkbox'] { accent-color: var(--neon); width: 1.05rem; height: 1.05
 .choice:hover { border-color: #55616f; }
 .choice:has(input:checked) { border-color: var(--neon-hi); background: rgba(0, 104, 252, 0.12); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--neon-hi); outline-offset: 3px; }
-@media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+.choices.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .choices, .choices.four { grid-template-columns: 1fr; } }
+.estimate { font-stretch: 125%; font-weight: 300; letter-spacing: -0.02em; line-height: 1; font-size: clamp(2.75rem, 6vw, 4.75rem); font-variant-numeric: tabular-nums; }
+.estimate-range { font-stretch: 112%; font-weight: 500; }
+.valuation { margin-top: 0.6rem; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: 0.875rem; display: grid; gap: 0.3rem; min-width: 16rem; }
+.valuation b { font-weight: 600; }
+.valuation .hud { margin-bottom: 0.1rem; }
 .value-recap { padding-bottom: 1rem; border-bottom: 1px solid var(--line); font-stretch: 112%; font-weight: 500; }
 .value-done { display: grid; gap: 1.1rem; }
 .value-done h2 { font-size: clamp(1.5rem, 2.6vw, 2.25rem); }

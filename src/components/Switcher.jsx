@@ -9,7 +9,7 @@ const SERVICES = [
     line: 'We buy any car, exotic or not.',
     text: 'Send the VIN, mileage and a few photos and we will come back with a number, or a consignment plan if you would rather we sell it for you.',
     points: ['Outright purchase', 'Consignment', 'Any make'],
-    cta: 'Get an offer', to: '/value',
+    cta: 'Get an estimate', to: '/value',
   },
   {
     id: 'financing', name: 'Financing',
