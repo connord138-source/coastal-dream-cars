@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import mark from '../assets/logo-mark.webp'
 import sign from '../assets/logo-sign.webp'
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -137,7 +138,7 @@ function Inquiries() {
   useEffect(() => { listInquiries().then(setRows) }, [])
   return (
     <>
-      <h1>Leads</h1>
+      <h1>Website messages</h1>
       {rows === null ? <p className="quiet">Loading.</p> : rows.length === 0 ? (
         <p className="notice" style={{ marginTop: '1.5rem' }}>No messages yet. Questions sent from a car's page and the sell form land here.</p>
       ) : (
@@ -503,30 +504,49 @@ export default function Staff() {
   useEffect(() => { getSession().then(setSession) }, [])
   if (session === undefined) return null
   if (!session) return <Login onDone={setSession} />
+  const who = { id: session.id ?? null, name: session.email }
+  const crm = (screen) => (DEMO ? <p className="notice warn">The CRM needs the database. Connect Supabase to use it.</p> : screen)
+  const item = ({ isActive }) => (isActive ? 'on' : '')
   return (
     <div className="staff">
       {DEMO && <div className="demo-flag">Preview mode: changes are saved in this browser only until the database is connected.</div>}
-      <div className="staff-bar">
-        <Link to="/admin" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Staff</span></div></Link>
-        <nav>
-          <Link to="/admin/inventory">Inventory</Link>
-          <Link to="/admin/leads">Leads</Link>
-          <Link to="/admin/account">Account</Link>
-          <Link to="/">View site</Link>
-          <button className="btn sm on-dark" onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
-        </nav>
-      </div>
-      <div className="staff-main">
-        {/* Addresses match the old site's admin, so staff bookmarks keep working. */}
-        <Routes>
-          <Route index element={<Navigate to="/admin/inventory" replace />} />
-          <Route path="inventory" element={<Listings />} />
-          <Route path="inventory/new" element={<Editor />} />
-          <Route path="inventory/:id/edit" element={<Editor />} />
-          <Route path="leads" element={<Inquiries />} />
-          <Route path="account" element={<Account email={session.email} />} />
-          <Route path="*" element={<Navigate to="/admin/inventory" replace />} />
-        </Routes>
+      <div className="staff-shell">
+        <aside className="staff-side">
+          <Link to="/admin" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Admin</span></div></Link>
+          {/* Addresses match the old site's admin, so staff bookmarks keep working. */}
+          <nav aria-label="Admin">
+            <span className="hud">CRM</span>
+            <NavLink className={item} to="/admin/crm/today">Today</NavLink>
+            <NavLink className={item} to="/admin/crm/leads">Leads</NavLink>
+            <NavLink className={item} to="/admin/crm/pipeline">Pipeline</NavLink>
+            <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
+            <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
+            <span className="hud">Site</span>
+            <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
+            <NavLink className={item} to="/admin/leads">Website messages</NavLink>
+            <span className="hud">You</span>
+            <NavLink className={item} to="/admin/account">Account</NavLink>
+            <Link to="/">View site</Link>
+            <button onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
+          </nav>
+        </aside>
+        <div className="staff-main">
+          <Routes>
+            <Route index element={<Navigate to="/admin/crm/today" replace />} />
+            <Route path="crm/today" element={crm(<Today who={who} />)} />
+            <Route path="crm/leads" element={crm(<Leads who={who} />)} />
+            <Route path="crm/pipeline" element={crm(<Pipeline who={who} />)} />
+            <Route path="crm/customers" element={crm(<Customers />)} />
+            <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
+            <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="inventory" element={<Listings />} />
+            <Route path="inventory/new" element={<Editor />} />
+            <Route path="inventory/:id/edit" element={<Editor />} />
+            <Route path="leads" element={<Inquiries />} />
+            <Route path="account" element={<Account email={session.email} />} />
+            <Route path="*" element={<Navigate to="/admin/crm/today" replace />} />
+          </Routes>
+        </div>
       </div>
     </div>
   )

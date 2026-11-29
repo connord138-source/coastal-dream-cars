@@ -5,7 +5,7 @@ This repo is a working setup, not a finished design. The current look is a place
 ## What exists
 
 - Vite + React. Three.js + `@sparkjsdev/spark` for Gaussian-splat 3D walkthroughs.
-- Public pages: home, inventory, vehicle page, value your car. Staff tools at `/staff`: listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
+- Public pages: home, inventory, vehicle page, value your car. Staff tools at `/admin`: CRM, listing editor, photo upload, scan upload, scan calibration sliders, saved camera views, shopper messages.
 - `src/lib/store.js` is the only data layer. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` set it uses Supabase; without them it runs in preview mode from `src/lib/seed.js`, with edits kept in the browser.
 - Supabase project (dealership-owned): `https://hfcxjunrvhkcdspfmnpp.supabase.co`. Both files in `supabase/migrations/` are applied and 12 cars are seeded. Access is controlled by the `public.staff` table.
 - `src/lib/testModel.js` generates a rough synthetic test shape for the viewer. It is not a car. Never show it on a public page.
@@ -32,7 +32,9 @@ The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is 
 
 - Done: the staff tools live at `/admin` (`/admin/inventory`, `/admin/inventory/new`, `/admin/inventory/:id/edit`, `/admin/leads`), and the public addresses match the old site: `/sell-your-car`, `/about`, `/contact`, `/previously-sold`. `/staff`, `/login`, `/sell` and `/value` redirect.
 - Old vehicle links used Base44 record ids (`/inventory/<id>`); ours use slugs. They cannot be mapped until the data export arrives.
-- Still to build, in order: CRM core (customers, leads, pipeline, tasks, Today, activity, email templates, DealerCenter import, duplicates, reports); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
+- Done: CRM core at `/admin/crm/...` (Today, Leads, Pipeline, Customers, one customer, Tasks). Tables are in `supabase/migrations/0004_crm.sql` and use the old CRM's field names and option lists, so its export can be imported as is. Screens are `src/pages/admin/Crm.jsx`, data calls `src/lib/crm.js`. Every row saved to `inquiries` (car pages, contact, valuation) is turned into a customer, an opportunity and a first activity by the `inquiry_to_crm` trigger; repeat visitors are matched on email, then phone. Run end to end against the live database on 2026-11-29.
+- The activity log has an `actor` column (`staff`, `system`, `agent`). Agents must write there so staff can see what they did.
+- Still to build, in order: the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
 - Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
 
 ## Valuation page and SpecScan
@@ -49,7 +51,7 @@ The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is 
 
 1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `brand/logo-original.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
 2. Done: all 112 listing photos are in the Supabase `photos` bucket at two sizes (224 files, 35 MB) and every listing points at them; nothing loads from the old site. `scripts/migrate_photos.py` did the copy. The full-size originals (about 5 MB each) were not copied and still live only on the old host.
-3. Done: `.env` is wired up locally (gitignored). The staff account is `team@coastaldreamcars.com`. The staff flow was run end to end against the live database on 2026-11-28: sign in, add a draft, upload a photo, publish, edit, shopper message arrives, delete, change password. Staff change their password at `/staff/account`.
+3. Done: `.env` is wired up locally (gitignored). The staff account is `team@coastaldreamcars.com`. The staff flow was run end to end against the live database on 2026-11-28: sign in, add a draft, upload a photo, publish, edit, shopper message arrives, delete, change password. Staff change their password at `/admin/account`.
 4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
 5. Get one real scan live: Connor scans a car with Scaniverse and uploads the `.spz`. Tune the viewer on real data, including an in-cabin view.
 6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).

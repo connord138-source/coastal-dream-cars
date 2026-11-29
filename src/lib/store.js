@@ -182,7 +182,7 @@ export async function getSession() {
     try { return sessionStorage.getItem('cdc.staff') ? { email: 'demo@coastaldreamcars.com' } : null } catch { return null }
   }
   const { data } = await supabase.auth.getSession()
-  return data.session ? { email: data.session.user.email } : null
+  return data.session ? { email: data.session.user.email, id: data.session.user.id } : null
 }
 
 export async function signIn(email, password) {
@@ -192,7 +192,7 @@ export async function signIn(email, password) {
   }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
-  return { email: data.user.email }
+  return { email: data.user.email, id: data.user.id }
 }
 
 export async function changePassword(password) {
