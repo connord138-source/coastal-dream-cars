@@ -65,11 +65,17 @@ Approved team: concierge (site chat), front desk (lead triage and replies), paym
 
 ## Priorities, in order
 
-1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `brand/logo-original.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
+1. Done: rebranded to the neon sign. Dark theme, colours sampled from the logo: electric blue `#0068FC` (the sign is blue, not aqua), red `#F40C0A` as a small accent. Source logo is `public/brand/logo-neon.png`; `scripts/make_logo.py` rebuilds the site files from it with a clean glow. Connor still to review the look.
 2. Done: all 112 listing photos are in the Supabase `photos` bucket at two sizes (224 files, 35 MB) and every listing points at them; nothing loads from the old site. `scripts/migrate_photos.py` did the copy. The full-size originals (about 5 MB each) were not copied and still live only on the old host.
 3. Done: `.env` is wired up locally (gitignored). The staff account is `team@coastaldreamcars.com`. The staff flow was run end to end against the live database on 2026-11-28: sign in, add a draft, upload a photo, publish, edit, shopper message arrives, delete, change password. Staff change their password at `/admin/account`.
 4. Deploy to Cloudflare Pages (build `npm run build`, output `dist`).
-5. Get one real scan live: Connor scans a car with Scaniverse and uploads the `.spz`. Tune the viewer on real data, including an in-cabin view.
+5. Build the virtual showroom viewer for vehicle pages (direction agreed with Connor on 2026-11-28, replacing the scan-first plan):
+   - A modelled room, not the real showroom: dark space, white platform under the car, hexagonal ceiling lights, the neon logo on the back wall. Build it in Three.js.
+   - On the platform, a 3D model of the car that the shopper rotates. Clickable hotspots on the model (wheels, interior, engine bay, paint) open the actual listing photos of that part. Staff place hotspots and link them to photos in `/admin`.
+   - The full set of real photos (typically 30 to 40 per car) also sits on the same page.
+   - Open question, not solved: where each car's 3D model comes from. 30 to 40 listing photos cannot produce an accurate reconstruction. Options are an AI image-to-3D model (plausible shape, invented detail, not the real car; Connor's Higgsfield account is on the free plan with no credits), a purchased or licensed model per make and model, or a real walkaround capture (150+ stills or a video). Whatever is used, label the model as a representation and let the photos carry accuracy. Never present a generated model as the actual car.
+   - The existing Gaussian-splat viewer (`src/components/Walkthrough.jsx`) and staff scan tools stay as the path for real captures.
+   - Already in place for it: the home page's showroom stage (`src/components/Showroom.jsx`) and the vehicle page stage each hold either photos or a 3D viewer in one frame, switched by a tab. The modelled room would mount there.
 6. Later: automatic walkaround-video-to-scan processing (not built; the video is only stored today), and real financing and detailing flows (currently phone links).
 
 ## Rules

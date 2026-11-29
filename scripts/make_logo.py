@@ -1,5 +1,5 @@
-# Rebuilds the site logo files from brand/logo-original.png with a clean glow.
-# Usage: python3 scripts/make_logo.py brand/logo-original.png <out dir>, then copy the
+# Rebuilds the site logo files from public/brand/logo-neon.png with a clean glow.
+# Usage: python3 scripts/make_logo.py public/brand/logo-neon.png <out dir>, then copy the
 # .webp files to src/assets and the two .png icons to public.
 import sys
 from PIL import Image, ImageFilter
