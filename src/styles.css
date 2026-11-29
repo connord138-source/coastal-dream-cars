@@ -762,3 +762,40 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
   .reveal { opacity: 1; transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Car page extras: report link, share, payment estimate */
+.vdp-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
+.share { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.payment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 1rem 1.25rem; align-items: end; margin-bottom: 1rem; }
+.payment-out { margin: 0; display: grid; gap: 0.35rem; justify-items: end; min-width: 9rem; }
+.payment-out strong { font-family: var(--mono); font-weight: 500; font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--neon-hi); }
+@media (max-width: 720px) {
+  .payment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payment-out { grid-column: 1 / -1; justify-items: start; }
+}
+/* Staff: VIN decode row, filed documents, feeds */
+.decode { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.filed { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 0; }
+.feeds { display: grid; gap: 1.25rem; margin-top: 1.5rem; max-width: 52rem; }
+.feeds .panel { display: grid; gap: 0.9rem; }
+.feeds code { display: block; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; user-select: all; }
+.feeds .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+/* Appointments */
+.seg { display: flex; padding: 0.25rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); margin-bottom: 1.1rem; }
+.seg button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 0.55rem 0.75rem; font-size: 0.9rem; font-weight: 600; color: var(--muted); transition: background 0.25s var(--ease), color 0.25s; }
+.seg button[aria-selected='true'] { background: #fff; color: var(--bg); }
+.field input[type='date'] { color-scheme: dark; }
+.pick { display: grid; gap: 1.25rem; justify-items: start; max-width: 44rem; }
+.pick-when { font-family: var(--mono); font-size: clamp(1.2rem, 2.4vw, 1.6rem); color: var(--neon-hi); margin: 0; }
+.pick-list { display: grid; gap: 0.75rem; width: min(100%, 26rem); }
+.pick-list .btn { justify-content: flex-start; font-family: var(--mono); font-weight: 400; }
+.appts { display: grid; gap: 1.25rem; margin-top: 1.5rem; max-width: 56rem; }
+.appt { display: grid; gap: 1rem; }
+.appt header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.appt header p { margin: 0.2rem 0 0; }
+.appt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin: 0; }
+.appt-facts dd { margin: 0.3rem 0 0; overflow-wrap: anywhere; }
+.appt-note { margin: 0; padding-left: 1rem; border-left: 2px solid var(--line-strong); color: #c9d1dc; }
+.appt .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.appt code { font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; user-select: all; }

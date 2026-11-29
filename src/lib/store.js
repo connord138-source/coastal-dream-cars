@@ -89,7 +89,8 @@ export async function listVehicles({ includeHidden = false } = {}) {
 export async function getVehicle(slugOrId) {
   if (DEMO) return readLocal().find((v) => v.slug === slugOrId || v.id === slugOrId) ?? null
   const { data, error } = await supabase
-    .from('vehicles').select('*').or(`slug.eq.${slugOrId},id.eq.${slugOrId}`).maybeSingle()
+    // legacy_id is the car's id on the old site, so links shared before the move still open the car.
+    .from('vehicles').select('*').or(`slug.eq.${slugOrId},id.eq.${slugOrId},legacy_id.eq.${slugOrId}`).maybeSingle()
   if (error) throw error
   return data
 }
@@ -113,6 +114,43 @@ export async function deleteVehicle(id) {
   if (DEMO) return writeLocal(readLocal().filter((v) => v.id !== id))
   const { error } = await supabase.from('vehicles').delete().eq('id', id)
   if (error) throw error
+}
+
+/** What a car cost the dealership. Staff only; never part of the public vehicle record. */
+export async function getCost(vehicleId) {
+  if (DEMO || !vehicleId) return null
+  const { data } = await supabase.from('vehicle_costs').select('landed_cost').eq('vehicle_id', vehicleId).maybeSingle()
+  return data?.landed_cost ?? null
+}
+
+export async function saveCost(vehicleId, landedCost) {
+  if (DEMO) return
+  const { error } = await supabase.from('vehicle_costs').upsert({ vehicle_id: vehicleId, landed_cost: landedCost })
+  if (error) throw error
+}
+
+/** Reads a VIN in the public NHTSA decoder and returns only the fields it actually knows. */
+export async function decodeVin(vin) {
+  const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`)
+  const r = (await res.json()).Results?.[0]
+  if (!r?.ModelYear || !r?.Make) return null
+  const has = (raw, ...words) => words.some((w) => String(raw ?? '').toLowerCase().includes(w))
+  const drive = r.DriveType
+  const fuel = r.FuelTypePrimary
+  const out = {
+    year: Number(r.ModelYear) || null,
+    // The decoder shouts makes (MCLAREN). Title case, except short ones such as BMW and GMC.
+    make: r.Make.length <= 3 ? r.Make : r.Make.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()),
+    model: r.Model,
+    // The decoder often lists every trim the VIN could be. Only a single answer is used.
+    trim: /[,/]/.test(r.Trim ?? '') ? '' : r.Trim,
+    engine: [r.DisplacementL && `${Number(r.DisplacementL).toFixed(1)}L`, r.EngineConfiguration, r.EngineCylinders > 0 && `${r.EngineCylinders} cyl`].filter(Boolean).join(' '),
+    transmission: r.TransmissionStyle,
+    drivetrain: has(drive, 'awd', 'all') ? 'AWD' : has(drive, '4wd', '4x4', 'four') ? '4WD' : has(drive, 'rwd', 'rear') ? 'RWD' : has(drive, 'fwd', 'front') ? 'FWD' : '',
+    fuel: has(fuel, 'electric') ? 'Electric' : has(fuel, 'hybrid') ? 'Hybrid' : has(fuel, 'diesel') ? 'Diesel' : has(fuel, 'flex', 'e85') ? 'Flex Fuel' : has(fuel, 'gas') ? 'Gasoline' : '',
+    doors: Number(r.Doors) || null,
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, val]) => val))
 }
 
 /** Upload a file and return a reference to store on the vehicle. */
@@ -185,6 +223,24 @@ export async function runAgent(agent, payload = {}) {
     throw new Error(AGENT_ERRORS[code] ?? 'The agent could not answer. Try again.')
   }
   return data.result
+}
+
+/** Call one of our edge functions. Throws with the function's own message when it refuses. */
+async function callFn(name, body) {
+  if (DEMO) throw new Error('This needs the database.')
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    const said = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(said && /\s/.test(said) ? said : 'That did not go through. Try again or call us.')
+  }
+  return data
+}
+export const appointment = (action, payload = {}) => callFn('appointments', { action, ...payload })
+export const googleConnection = (action) => callFn('google', { action })
+export async function listAppointments() {
+  const { data, error } = await supabase.from('appointment_requests').select('*').order('created_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return data
 }
 
 export async function latestBriefing() {

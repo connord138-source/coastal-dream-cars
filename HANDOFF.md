@@ -28,13 +28,43 @@ House style and checks borrow from the Scrolltide AI Studio skill (github.com/sc
 
 ## Rebuilding the old Base44 site
 
-The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is being rebuilt here in full, addresses included. Mapped from its public code on 2026-11-29: 21 admin screens, 18 record types, 24 server functions, Stripe deposits, calendar sync, an AI concierge chat. Its server functions and data have not been seen yet (sign-in was refused; an export is needed).
+The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is being rebuilt here in full, addresses included.
+
+Connor exported the Base44 project on 2026-11-29 (`cdc-website-8b7307c9.zip`, not in this repo). It holds code only: the React front end, 20 record definitions (`base44/entities`), 39 server functions (`base44/functions`, shared logic in `base44/shared`), the concierge's instructions and one scheduled job. The records came separately as one CSV per record type (see "Imported records" below). What the code shows:
+
+- Email: every notice goes through Base44's built-in `SendEmail`; emails to customers from the CRM go out through a connected Gmail account. Neither comes with us, so an email service is needed before any customer-facing flow can notify anyone.
+- Calendar: appointments and detailing bookings write to a connected Google Calendar (events, free/busy, customer invited as attendee).
+- Stripe: reservations ($500 deposit, 48 hour hold), private offers (card authorised for 30 minutes; an offer at or above landed cost plus 5% wins the car automatically) and detailing ($25 deposit). A reservation and an offer compete for one car through a shared lock on the vehicle; `reconcileOffers` runs every 5 minutes to expire and refund. Rebuild these together, not one at a time.
+- Appointments: weekdays, start times 8am to 4pm Eastern, one hour. Customer asks for a time; staff confirm or suggest others; the customer picks from a tokened link.
+- Instagram feed on the home page through a connected Instagram account.
+- The old concierge's instructions are in `base44/agents/inventory_concierge.jsonc`. Ours follows the same limits; it does not yet read CARFAX reports or take offers.
 
 - Done: the staff tools live at `/admin` (`/admin/inventory`, `/admin/inventory/new`, `/admin/inventory/:id/edit`, `/admin/leads`), and the public addresses match the old site: `/sell-your-car`, `/about`, `/contact`, `/previously-sold`. `/staff`, `/login`, `/sell` and `/value` redirect.
 - Old vehicle links used Base44 record ids (`/inventory/<id>`); ours use slugs. They cannot be mapped until the data export arrives.
 - Done: CRM core at `/admin/crm/...` (Today, Leads, Pipeline, Customers, one customer, Tasks). Tables are in `supabase/migrations/0004_crm.sql` and use the old CRM's field names and option lists, so its export can be imported as is. Screens are `src/pages/admin/Crm.jsx`, data calls `src/lib/crm.js`. Every row saved to `inquiries` (car pages, contact, valuation) is turned into a customer, an opportunity and a first activity by the `inquiry_to_crm` trigger; repeat visitors are matched on email, then phone. Run end to end against the live database on 2026-11-29.
 - The activity log has an `actor` column (`staff`, `system`, `agent`). Agents must write there so staff can see what they did.
-- Still to build, in order: the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
+- Done (2026-11-29): inventory extras, in `supabase/migrations/0007_inventory_extras.sql`.
+  - Feeds: the `feeds` edge function serves CarGurus XML and Cars.com CSV (`?type=cargurus`, `?type=carscom`), available cars only, same fields as the old feeds plus the listing address. `/admin/feeds` shows the addresses. The addresses differ from the old site's, so each listing site has to be given the new one at go-live.
+  - Listing editor: "Fill details from VIN" (public NHTSA decoder, in the browser; fills empty boxes only and skips a trim when the decoder lists several). The old site also asked an AI model to guess missing specs; that was left out on purpose (confirmed details only). Doors, MPG, date sold, CARFAX PDF upload (stored in the `photos` bucket under the stock number) and landed cost.
+  - Landed cost lives in `vehicle_costs`, staff only, never in the public vehicle row. Private offers will read it.
+  - Car page: CARFAX button, payment estimate (same sum as the old site, default 6.9% over 60 months with 10% down), share button.
+  - Not done: listing video, and link previews for shared cars (the old site served a small page with preview tags; ours would need a Worker script in front of the assets).
+- Imported records (2026-11-29, `scripts/import_base44.py`, migration 0009). Every imported row carries `legacy_id` (its old id), so the script can be run again on a fresh export without duplicating anything.
+  - Vehicles: all 61 (14 for sale, 47 sold). Cars already listed here were matched by VIN and kept their rewritten wording; they gained every photo, the CARFAX, doors, MPG and sold date. Cars for sale have all their photos; sold cars have the first four. Cars added from the export carry the old site's own description, unedited. Sold cars with no stock number have ids starting `OLD-`.
+  - Old links `/inventory/<old id>` open the right car (`getVehicle` also matches `legacy_id`) and settle on the new address.
+  - Landed costs are in `vehicle_costs`.
+  - CRM: 82 customers, 94 opportunities, 105 activities, 8 tasks, 9 customer vehicles. The old row is kept whole in each table's `legacy` column for fields this schema has no column for (offer amounts, trade details, task priority).
+  - `legacy_records` holds, whole and staff only: 9 appraisal requests, 48 website leads, 14 contact messages, 6 reservations, 5 offer sessions, 1 detailing booking. Their features read from here when rebuilt.
+  - AppointmentRequest, AgentLead, EmailTemplate, DetailingEstimateRequest and DetailingPortfolio were empty on the old site.
+  - **Credit applications (31) are not imported.** The file holds Social Security numbers and has not been opened. They wait for the encrypted table.
+- Done (2026-11-29): appointments and the Google connection. Migration 0008; functions `appointments` and `google` (`supabase/functions/_shared/http.ts` is shared between them); screens in `src/pages/Appointments.jsx`.
+  - Shoppers ask for a time from "Book a visit" on a car's page or the contact page. Rules are the old site's: weekdays, on the hour, 8am to 4pm Eastern, one hour. Note the posted showroom hours are 9am to 7pm and Saturdays; Connor has not been asked whether the booking hours should change.
+  - Staff answer at `/admin/appointments`: confirm as asked, offer other times, decline, cancel, note. Offered times go to the customer as a link, `/appointment/<token>/pick`.
+  - Each request also lands in the CRM as a website message.
+  - `google` is the only place Gmail and Calendar are called; other functions reach it with the service key. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. The account is connected once with the button on `/admin/account`; the refresh token is kept in `integrations`, which only the service role can read.
+  - Until Google is connected nothing is mailed: staff see "no email went out" and, for offered times, the link to pass on by hand.
+  - Tested in a browser against the live database with Google not connected: request, weekend refusal, offer times, customer pick, cancel, unknown link. Not tested: real mail and calendar events, which need the connection.
+- Still to build, in order: credit applications; Stripe flows (reservations, private offers, detailing deposits) with the calendar; the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); lead popup; Instagram feed. Appointments onward are blocked on the email service decision.
 - Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
 
 ## Agents
@@ -59,8 +89,8 @@ Approved team: concierge (site chat), front desk (lead triage and replies), paym
 - The page calls the `valuation` edge function (`supabase/functions/valuation/index.ts`, deployed with JWT checking off because the form is public). The function saves the lead first, then calls SpecScan's partner endpoint with the secret `SPECSCAN_PARTNER_KEY`, and returns only SpecScan's `customer` block. The staff detail is saved in `inquiries.valuation` and shown under the message in the staff tools.
 - The figure is an estimate, never an "offer": the label and terms line come from SpecScan and are shown as given. With no figure the page says the car will be valued by hand.
 - Shoppers can insert messages but cannot write `inquiries.valuation` (column grants in migration 0003).
-- To switch it on: set `SPECSCAN_PARTNER_KEY` under Edge Functions > Secrets in this Supabase project, and set the dealership's three numbers in SpecScan. Until then every lead is saved and marked "value by hand".
-- Checked: the function with no key set, input validation, the page end to end, and how a shown estimate renders using the example answer from SpecScan's document. Not checked: a real priced answer from SpecScan, which needs the key.
+- Switched on: `SPECSCAN_PARTNER_KEY` is set under Edge Functions > Secrets and the dealership's numbers are set in SpecScan. If the key is ever removed, every lead is still saved and marked "value by hand".
+- Checked: the function with no key set, input validation, the page end to end, and on 2026-11-29 a real priced answer with the key set (a 2019 911, trade in, came back as a range with the staff detail saved on the lead). SpecScan reported caps of 10 a day and 120 a month for this site.
 - The request and answer format is SpecScan's `PARTNER-VALUES.md` (worker V24.21). The rule below still stands: this project calls SpecScan, it never touches SpecScan's code or database.
 
 ## Priorities, in order
