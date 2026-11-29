@@ -89,7 +89,8 @@ export async function listVehicles({ includeHidden = false } = {}) {
 export async function getVehicle(slugOrId) {
   if (DEMO) return readLocal().find((v) => v.slug === slugOrId || v.id === slugOrId) ?? null
   const { data, error } = await supabase
-    .from('vehicles').select('*').or(`slug.eq.${slugOrId},id.eq.${slugOrId}`).maybeSingle()
+    // legacy_id is the car's id on the old site, so links shared before the move still open the car.
+    .from('vehicles').select('*').or(`slug.eq.${slugOrId},id.eq.${slugOrId},legacy_id.eq.${slugOrId}`).maybeSingle()
   if (error) throw error
   return data
 }

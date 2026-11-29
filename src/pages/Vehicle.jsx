@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Footer, Header } from '../components/Chrome'
 import Photo from '../components/Photo'
 import Rail from '../components/Rail'
@@ -134,6 +134,7 @@ function Share({ v }) {
 
 export default function Vehicle() {
   const { slug } = useParams()
+  const nav = useNavigate()
   const { vehicle: v, loading } = useVehicle(slug)
   const { vehicles } = useVehicles()
   const has3d = !!v?.scan?.splat
@@ -145,6 +146,8 @@ export default function Vehicle() {
 
   useEffect(() => { setTab(null) }, [slug])
   useEffect(() => { if (v) document.title = `${title(v)} | Coastal Dream Cars` }, [v])
+  // An old-site link (/inventory/<old id>) settles on the car's real address.
+  useEffect(() => { if (v && v.slug !== slug) nav(`/inventory/${v.slug}`, { replace: true }) }, [v, slug, nav])
   // The price bar appears once the heading has scrolled away.
   useEffect(() => {
     const el = head.current

@@ -30,7 +30,7 @@ House style and checks borrow from the Scrolltide AI Studio skill (github.com/sc
 
 The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is being rebuilt here in full, addresses included.
 
-Connor exported the Base44 project on 2026-11-29 (`cdc-website-8b7307c9.zip`, not in this repo). It holds code only: the React front end, 20 record definitions (`base44/entities`), 39 server functions (`base44/functions`, shared logic in `base44/shared`), the concierge's instructions and one scheduled job. It holds **no records**: customers, leads, appraisals, credit applications and listings data still have to be exported from Base44 separately. What the code shows:
+Connor exported the Base44 project on 2026-11-29 (`cdc-website-8b7307c9.zip`, not in this repo). It holds code only: the React front end, 20 record definitions (`base44/entities`), 39 server functions (`base44/functions`, shared logic in `base44/shared`), the concierge's instructions and one scheduled job. The records came separately as one CSV per record type (see "Imported records" below). What the code shows:
 
 - Email: every notice goes through Base44's built-in `SendEmail`; emails to customers from the CRM go out through a connected Gmail account. Neither comes with us, so an email service is needed before any customer-facing flow can notify anyone.
 - Calendar: appointments and detailing bookings write to a connected Google Calendar (events, free/busy, customer invited as attendee).
@@ -49,7 +49,16 @@ Connor exported the Base44 project on 2026-11-29 (`cdc-website-8b7307c9.zip`, no
   - Landed cost lives in `vehicle_costs`, staff only, never in the public vehicle row. Private offers will read it.
   - Car page: CARFAX button, payment estimate (same sum as the old site, default 6.9% over 60 months with 10% down), share button.
   - Not done: listing video, and link previews for shared cars (the old site served a small page with preview tags; ours would need a Worker script in front of the assets).
-- Still to build, in order: appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits) with the calendar; the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); lead popup; Instagram feed. Appointments onward are blocked on the email service decision.
+- Imported records (2026-11-29, `scripts/import_base44.py`, migration 0009). Every imported row carries `legacy_id` (its old id), so the script can be run again on a fresh export without duplicating anything.
+  - Vehicles: all 61 (14 for sale, 47 sold). Cars already listed here were matched by VIN and kept their rewritten wording; they gained every photo, the CARFAX, doors, MPG and sold date. Cars for sale have all their photos; sold cars have the first four. Cars added from the export carry the old site's own description, unedited. Sold cars with no stock number have ids starting `OLD-`.
+  - Old links `/inventory/<old id>` open the right car (`getVehicle` also matches `legacy_id`) and settle on the new address.
+  - Landed costs are in `vehicle_costs`.
+  - CRM: 82 customers, 94 opportunities, 105 activities, 8 tasks, 9 customer vehicles. The old row is kept whole in each table's `legacy` column for fields this schema has no column for (offer amounts, trade details, task priority).
+  - `legacy_records` holds, whole and staff only: 9 appraisal requests, 48 website leads, 14 contact messages, 6 reservations, 5 offer sessions, 1 detailing booking. Their features read from here when rebuilt.
+  - AppointmentRequest, AgentLead, EmailTemplate, DetailingEstimateRequest and DetailingPortfolio were empty on the old site.
+  - **Credit applications (31) are not imported.** The file holds Social Security numbers and has not been opened. They wait for the encrypted table.
+- Part built (2026-11-29): appointments and the Google connection. Migration 0008 and the `appointments` and `google` functions are live (`supabase/functions/_shared/http.ts` is shared between them). `google` is the only place Gmail and Calendar are called; other functions reach it with the service key. The connection is made once from the admin (not built yet) and needs the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Still to do: the public request form, the pick-a-time page at `/appointment/<token>/pick`, the admin screen, the Connect Google card. Nothing calls these functions yet.
+- Still to build, in order: the appointment screens and credit applications; Stripe flows (reservations, private offers, detailing deposits) with the calendar; the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); lead popup; Instagram feed. Appointments onward are blocked on the email service decision.
 - Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
 
 ## Agents
