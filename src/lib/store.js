@@ -115,6 +115,43 @@ export async function deleteVehicle(id) {
   if (error) throw error
 }
 
+/** What a car cost the dealership. Staff only; never part of the public vehicle record. */
+export async function getCost(vehicleId) {
+  if (DEMO || !vehicleId) return null
+  const { data } = await supabase.from('vehicle_costs').select('landed_cost').eq('vehicle_id', vehicleId).maybeSingle()
+  return data?.landed_cost ?? null
+}
+
+export async function saveCost(vehicleId, landedCost) {
+  if (DEMO) return
+  const { error } = await supabase.from('vehicle_costs').upsert({ vehicle_id: vehicleId, landed_cost: landedCost })
+  if (error) throw error
+}
+
+/** Reads a VIN in the public NHTSA decoder and returns only the fields it actually knows. */
+export async function decodeVin(vin) {
+  const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`)
+  const r = (await res.json()).Results?.[0]
+  if (!r?.ModelYear || !r?.Make) return null
+  const has = (raw, ...words) => words.some((w) => String(raw ?? '').toLowerCase().includes(w))
+  const drive = r.DriveType
+  const fuel = r.FuelTypePrimary
+  const out = {
+    year: Number(r.ModelYear) || null,
+    // The decoder shouts makes (MCLAREN). Title case, except short ones such as BMW and GMC.
+    make: r.Make.length <= 3 ? r.Make : r.Make.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()),
+    model: r.Model,
+    // The decoder often lists every trim the VIN could be. Only a single answer is used.
+    trim: /[,/]/.test(r.Trim ?? '') ? '' : r.Trim,
+    engine: [r.DisplacementL && `${Number(r.DisplacementL).toFixed(1)}L`, r.EngineConfiguration, r.EngineCylinders > 0 && `${r.EngineCylinders} cyl`].filter(Boolean).join(' '),
+    transmission: r.TransmissionStyle,
+    drivetrain: has(drive, 'awd', 'all') ? 'AWD' : has(drive, '4wd', '4x4', 'four') ? '4WD' : has(drive, 'rwd', 'rear') ? 'RWD' : has(drive, 'fwd', 'front') ? 'FWD' : '',
+    fuel: has(fuel, 'electric') ? 'Electric' : has(fuel, 'hybrid') ? 'Hybrid' : has(fuel, 'diesel') ? 'Diesel' : has(fuel, 'flex', 'e85') ? 'Flex Fuel' : has(fuel, 'gas') ? 'Gasoline' : '',
+    doors: Number(r.Doors) || null,
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, val]) => val))
+}
+
 /** Upload a file and return a reference to store on the vehicle. */
 export async function uploadFile(bucket, vehicleId, file) {
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')

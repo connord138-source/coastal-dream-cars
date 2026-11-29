@@ -93,6 +93,45 @@ function Inquiry({ v }) {
   )
 }
 
+/** Monthly payment on a simple loan. An estimate for the shopper, not a quote. */
+function Payment({ price }) {
+  const [down, setDown] = useState(Math.round(price * 0.1))
+  const [rate, setRate] = useState(6.9)
+  const [term, setTerm] = useState(60)
+  const principal = Math.max(price - (Number(down) || 0), 0)
+  const r = (Number(rate) || 0) / 1200
+  const monthly = r ? (principal * r * (1 + r) ** term) / ((1 + r) ** term - 1) : principal / term
+  return (
+    <Reveal as="section" className="payment">
+      <h2>Estimate a payment</h2>
+      <div className="payment-grid">
+        <label className="field"><span>Down payment</span><input inputMode="numeric" value={down} onChange={(e) => setDown(e.target.value.replace(/[^0-9]/g, ''))} /></label>
+        <label className="field"><span>Rate, percent</span><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ''))} /></label>
+        <label className="field">
+          <span>Term</span>
+          <select value={term} onChange={(e) => setTerm(Number(e.target.value))}>
+            {[24, 36, 48, 60, 72, 84].map((m) => <option key={m} value={m}>{m} months</option>)}
+          </select>
+        </label>
+        <p className="payment-out" aria-live="polite"><span className="hud">Estimated monthly</span><strong>{money(Math.round(monthly))}</strong></p>
+      </div>
+      <p className="small quiet">An estimate on the listed price, before tax, tag and fees. The rate is yours to change; real terms depend on credit approval.</p>
+    </Reveal>
+  )
+}
+
+function Share({ v }) {
+  const [state, setState] = useState(null)
+  const share = async () => {
+    const url = window.location.href
+    if (navigator.share) {
+      try { return await navigator.share({ title: title(v), url }) } catch { return }
+    }
+    try { await navigator.clipboard.writeText(url); setState('Link copied') } catch { setState('Copy the address from the bar above') }
+  }
+  return <button className="link share" onClick={share}>{state ?? 'Share this car'}</button>
+}
+
 export default function Vehicle() {
   const { slug } = useParams()
   const { vehicle: v, loading } = useVehicle(slug)
@@ -133,6 +172,7 @@ export default function Vehicle() {
   const facts = [['Mileage', miles(v.mileage)], ['Engine', v.engine], ['Transmission', v.transmission], ['Drivetrain', v.drivetrain]].filter(([, val]) => val)
   const specs = [
     ['Exterior', v.exterior], ['Interior', v.interior], ['Fuel', v.fuel], ['Body', v.body],
+    ['Doors', v.doors], ['Fuel economy', v.mpg_city && v.mpg_highway ? `${v.mpg_city} city, ${v.mpg_highway} highway` : null],
     ['VIN', v.vin], ['Stock number', v.stock],
   ].filter(([, val]) => val)
   const others = vehicles.filter((o) => o.id !== v.id && o.status !== 'sold')
@@ -186,6 +226,10 @@ export default function Vehicle() {
                 <dl className="sticker">
                   {specs.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}
                 </dl>
+                <p className="vdp-links">
+                  {v.carfax_url && <a className="btn ghost sm" href={v.carfax_url} target="_blank" rel="noreferrer">View the CARFAX report <Arrow /></a>}
+                  <Share v={v} />
+                </p>
               </Reveal>
               {v.features?.length > 0 && (
                 <Reveal as="section">
@@ -193,6 +237,7 @@ export default function Vehicle() {
                   <ul className="features">{v.features.map((f) => <li key={f}>{f}</li>)}</ul>
                 </Reveal>
               )}
+              {v.price > 0 && v.status !== 'sold' && <Payment price={v.price} key={v.id} />}
             </div>
             <aside ref={ask}>
               <div className="panel sticky">

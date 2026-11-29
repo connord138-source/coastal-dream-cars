@@ -7,15 +7,17 @@ import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
 import {
-  changePassword, DEMO, deleteVehicle, runAgent, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
-  saveVehicle, signIn, signOut, title, uploadFile,
+  changePassword, decodeVin, DEMO, deleteVehicle, runAgent, getCost, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
+  saveCost, saveVehicle, signIn, signOut, title, uploadFile,
 } from '../lib/store'
 
+const today = () => new Date().toLocaleDateString('en-CA')
 const SCAN_TYPES = '.ply,.spz,.splat,.ksplat,.sog'
 const BLANK = {
   stock: '', vin: '', year: new Date().getFullYear(), make: '', model: '', trim: '', price: '', was_price: '',
   mileage: '', body: 'Coupe', transmission: '', fuel: 'Gasoline', engine: '', drivetrain: '', exterior: '',
   interior: '', description: '', features: [], photos: [], scan: null, status: 'draft', featured: false,
+  doors: '', mpg_city: '', mpg_highway: '', carfax_url: '', sold_on: '',
 }
 
 /* ---------- sign in ---------- */
@@ -303,8 +305,42 @@ function Editor() {
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [cost, setCost] = useState('')
+  const [decoded, setDecoded] = useState(null) // null | 'busy' | a message
   useEffect(() => { if (!isNew) getVehicle(id).then((found) => set(found ?? BLANK)) }, [id, isNew])
+  useEffect(() => { if (!isNew) getCost(id).then((c) => setCost(c ?? '')) }, [id, isNew])
   if (!v) return <p className="quiet">Loading.</p>
+
+  const vin = String(v.vin ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  // Fills only the boxes that are still empty, so nothing staff typed is overwritten.
+  const decode = async () => {
+    setDecoded('busy')
+    try {
+      const found = await decodeVin(vin)
+      if (!found) return setDecoded('The decoder does not know that VIN. Check it against the car.')
+      const fill = Object.fromEntries(Object.entries(found).filter(([k]) => v[k] === '' || v[k] == null || (isNew && (k === 'year' || k === 'fuel'))))
+      setSaved(false)
+      set({ ...v, vin, ...fill })
+      const n = Object.keys(fill).length
+      setDecoded(n ? `Filled ${n} empty ${n === 1 ? 'box' : 'boxes'} from the VIN. Check them against the car before saving.` : 'Nothing to fill: every box the decoder knows is already entered.')
+    } catch {
+      setDecoded('The decoder could not be reached. Enter the details by hand.')
+    }
+  }
+  const addCarfax = async (file) => {
+    if (!file) return
+    if (!v.stock) return setError('Enter a stock number before uploading the CARFAX, so it is filed under the right car.')
+    setBusy('Uploading CARFAX')
+    setError(null)
+    try {
+      const url = await uploadFile('photos', v.stock, file)
+      setSaved(false)
+      set((cur) => ({ ...cur, carfax_url: url }))
+    } catch (e) {
+      setError(`The CARFAX did not upload (${e.message}).`)
+    }
+    setBusy(null)
+  }
 
   const field = (key, label, props = {}) => (
     <label className="field">
@@ -338,7 +374,12 @@ function Editor() {
     setError(null)
     try {
       const num = (x) => (x === '' || x == null ? null : Number(String(x).replace(/[^0-9.]/g, '')))
-      const row = await saveVehicle({ ...v, year: num(v.year), price: num(v.price), was_price: num(v.was_price), mileage: num(v.mileage) })
+      const row = await saveVehicle({
+        ...v, year: num(v.year), price: num(v.price), was_price: num(v.was_price), mileage: num(v.mileage),
+        doors: num(v.doors), mpg_city: num(v.mpg_city), mpg_highway: num(v.mpg_highway),
+        carfax_url: v.carfax_url || null, sold_on: v.sold_on || (v.status === 'sold' ? today() : null),
+      })
+      await saveCost(row.id, num(cost))
       set(row)
       setSaved(true)
       if (isNew) nav(`/admin/inventory/${row.id}/edit`, { replace: true })
@@ -368,6 +409,10 @@ function Editor() {
               {field('vin', 'VIN', { maxLength: 17 })}
               {field('year', 'Year', { inputMode: 'numeric', required: true })}
             </div>
+            <div className="decode">
+              <button type="button" className="btn sm ghost" disabled={vin.length !== 17 || decoded === 'busy'} onClick={decode}>{decoded === 'busy' ? 'Reading VIN' : 'Fill details from VIN'}</button>
+              <span className="small quiet" role="status">{decoded && decoded !== 'busy' ? decoded : 'Looks the VIN up in the federal decoder and fills the empty boxes.'}</span>
+            </div>
             <div className="form-row">
               {field('make', 'Make', { required: true })}
               {field('model', 'Model', { required: true })}
@@ -393,6 +438,11 @@ function Editor() {
               {field('transmission', 'Transmission')}
               {field('drivetrain', 'Drivetrain')}
               {field('fuel', 'Fuel')}
+            </div>
+            <div className="form-row">
+              {field('doors', 'Doors', { inputMode: 'numeric' })}
+              {field('mpg_city', 'MPG city', { inputMode: 'numeric' })}
+              {field('mpg_highway', 'MPG highway', { inputMode: 'numeric' })}
             </div>
             <label className="field">
               <span>Description</span>
@@ -433,6 +483,22 @@ function Editor() {
           </div>
         </fieldset>
 
+        <fieldset>
+          <legend>CARFAX</legend>
+          {v.carfax_url ? (
+            <p className="filed">
+              <a className="link" href={v.carfax_url} target="_blank" rel="noreferrer">Open the uploaded report</a>
+              <button type="button" className="btn sm danger" onClick={() => { setSaved(false); set({ ...v, carfax_url: '' }) }}>Remove</button>
+            </p>
+          ) : (
+            <label className="drop">
+              <input type="file" accept="application/pdf" disabled={!!busy} onChange={(e) => addCarfax(e.target.files[0])} />
+              <b>Add the CARFAX PDF</b>
+              <span className="small quiet">Shoppers get a button on the car's page that opens it.</span>
+            </label>
+          )}
+        </fieldset>
+
         <ScanEditor v={v} set={(next) => { setSaved(false); set(next) }} busy={busy} setBusy={setBusy} setError={setError} />
 
         <fieldset>
@@ -452,7 +518,21 @@ function Editor() {
               <span>Feature on the home page</span>
             </label>
           </div>
+          {v.status === 'sold' && <div className="form-row">{field('sold_on', 'Date sold', { type: 'date' })}</div>}
         </fieldset>
+
+        {!DEMO && (
+          <fieldset>
+            <legend>Cost (staff only)</legend>
+            <div className="form-row">
+              <label className="field">
+                <span>Landed cost</span>
+                <input value={cost} inputMode="numeric" onChange={(e) => { setSaved(false); setCost(e.target.value) }} />
+                <small>What the car cost with transport and reconditioning. Never shown on the site.</small>
+              </label>
+            </div>
+          </fieldset>
+        )}
       </div>
 
       <div className="savebar">
@@ -462,6 +542,47 @@ function Editor() {
         {!isNew && <button type="button" className="btn danger sm" style={{ marginLeft: 'auto' }} onClick={remove}>{confirmDelete ? 'Press again to delete for good' : 'Delete listing'}</button>}
       </div>
     </form>
+  )
+}
+
+/* ---------- feeds ---------- */
+
+const FEEDS = [
+  ['cargurus', 'CarGurus', 'XML'],
+  ['carscom', 'Cars.com', 'CSV'],
+]
+
+function Feeds() {
+  const [copied, setCopied] = useState(null)
+  const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/feeds`
+  const copy = async (url, key) => {
+    try { await navigator.clipboard.writeText(url); setCopied(key) } catch { setCopied(`${key}-failed`) }
+  }
+  return (
+    <>
+      <div className="section-head"><h1>Inventory feeds</h1></div>
+      <p className="quiet" style={{ maxWidth: '44rem' }}>
+        Give each listing site its address below. They read it on their own schedule and pick up every car marked Available, with the photos and details from the listing. Drafts, pending and sold cars are left out.
+      </p>
+      {DEMO ? <p className="notice warn">Feeds need the database.</p> : (
+        <div className="feeds">
+          {FEEDS.map(([key, name, format]) => {
+            const url = `${base}?type=${key}`
+            return (
+              <div className="panel" key={key}>
+                <h2>{name} <span className="tag">{format}</span></h2>
+                <code>{url}</code>
+                <div className="actions">
+                  <button className="btn sm" onClick={() => copy(url, key)}>{copied === key ? 'Copied' : 'Copy address'}</button>
+                  <a className="btn sm ghost" href={url} target="_blank" rel="noreferrer">Open feed</a>
+                  {copied === `${key}-failed` && <span className="small quiet">Select the address to copy it.</span>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -560,6 +681,7 @@ export default function Staff() {
             <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
+            <NavLink className={item} to="/admin/feeds">Feeds</NavLink>
             <NavLink className={item} to="/admin/leads">Website messages</NavLink>
             <span className="hud">You</span>
             <NavLink className={item} to="/admin/account">Account</NavLink>
@@ -580,6 +702,7 @@ export default function Staff() {
             <Route path="inventory" element={<Listings />} />
             <Route path="inventory/new" element={<Editor />} />
             <Route path="inventory/:id/edit" element={<Editor />} />
+            <Route path="feeds" element={<Feeds />} />
             <Route path="leads" element={<Inquiries />} />
             <Route path="account" element={<Account email={session.email} />} />
             <Route path="*" element={<Navigate to="/admin/crm/today" replace />} />
