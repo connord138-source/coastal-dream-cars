@@ -2,7 +2,7 @@
 
 Public site, 3D walkthrough viewer and staff tools for coastaldreamcars.com.
 
-- **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployable to Cloudflare Pages.
+- **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployed on Cloudflare Workers (static assets).
 - **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), value your car (`/sell-your-car`), about, contact, previously sold, staff (`/admin`).
 
 ## Run it
@@ -24,9 +24,11 @@ With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.j
 
 Only people in `public.staff` can add or change listings or read messages; shoppers can read published cars and send messages.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-Build command `npm run build`, output directory `dist`, and the two `VITE_` variables. `public/_redirects` handles page refreshes on deep links.
+The Cloudflare project is a Worker serving static assets, not a Pages project. Build command `npm run build`, deploy command `npx wrangler deploy`. The two `VITE_` variables go under the Worker's Settings > Build > Variables and secrets (they are read at build time, not at run time).
+
+`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop.
 
 ## 3D walkthroughs
 
