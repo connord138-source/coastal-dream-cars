@@ -1,4 +1,5 @@
 // The quieter public pages: About, Contact and Previously Sold.
+import { VisitForm } from './Appointments'
 import { useEffect, useState } from 'react'
 import { Footer, Header, Visit } from '../components/Chrome'
 import Tile, { TileGhost } from '../components/Tile'
@@ -102,6 +103,13 @@ export function Contact() {
               </form>
             )}
           </Reveal>
+        </div>
+        <div className="split" style={{ marginTop: 'clamp(3rem, 7vw, 6rem)' }}>
+          <Reveal className="split-lead">
+            <h2>Book a visit.</h2>
+            <p className="quiet">Ask for a time and we will have the car out and ready. We confirm by email.</p>
+          </Reveal>
+          <Reveal className="panel" delay={90}><VisitForm /></Reveal>
         </div>
       </main>
       <Footer />

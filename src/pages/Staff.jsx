@@ -3,6 +3,7 @@ import mark from '../assets/logo-mark.webp'
 import sign from '../assets/logo-sign.webp'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
+import { AdminAppointments, GoogleCard } from './Appointments'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -652,6 +653,7 @@ function Account({ email }) {
         {state && state !== 'done' && state !== 'busy' && <p className="notice err" role="alert">{state}</p>}
         <div><button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Saving' : 'Change password'}</button></div>
       </form>
+      {!DEMO && <GoogleCard />}
     </>
   )
 }
@@ -678,6 +680,7 @@ export default function Staff() {
             <NavLink className={item} to="/admin/crm/pipeline">Pipeline</NavLink>
             <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
             <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
+            <NavLink className={item} to="/admin/appointments">Appointments</NavLink>
             <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
@@ -698,6 +701,7 @@ export default function Staff() {
             <Route path="crm/customers" element={crm(<Customers />)} />
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="appointments" element={crm(<AdminAppointments />)} />
             <Route path="concierge" element={crm(<ConciergeLog />)} />
             <Route path="inventory" element={<Listings />} />
             <Route path="inventory/new" element={<Editor />} />

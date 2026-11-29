@@ -9,6 +9,7 @@ import { Arrow, glideTo, Reveal, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
 import { miles, money, sendInquiry, title } from '../lib/store'
 import { useVehicle, useVehicles } from '../lib/useVehicles'
+import { VisitForm } from './Appointments'
 
 function Gallery({ photos, alt }) {
   const track = useRef(null)
@@ -143,6 +144,7 @@ export default function Vehicle() {
   const ask = useRef(null)
   const head = useRef(null)
   const [pinned, setPinned] = useState(false)
+  const [visit, setVisit] = useState(false)
 
   useEffect(() => { setTab(null) }, [slug])
   useEffect(() => { if (v) document.title = `${title(v)} | Coastal Dream Cars` }, [v])
@@ -244,11 +246,23 @@ export default function Vehicle() {
             </div>
             <aside ref={ask}>
               <div className="panel sticky">
-                <h2>Ask about this car</h2>
-                <p className="small quiet">
-                  Call <a href={`tel:${SITE.tel}`}>{SITE.phone}</a> or send a note. We can ship anywhere in the country.
-                </p>
-                <Inquiry v={v} key={v.id} />
+                <div className="seg" role="tablist">
+                  <button role="tab" aria-selected={!visit} onClick={() => setVisit(false)}>Ask a question</button>
+                  <button role="tab" aria-selected={visit} onClick={() => setVisit(true)}>Book a visit</button>
+                </div>
+                {visit ? (
+                  <>
+                    <p className="small quiet">Pick a time to see the {v.make} {v.model} at the showroom.</p>
+                    <VisitForm v={v} key={v.id} />
+                  </>
+                ) : (
+                  <>
+                    <p className="small quiet">
+                      Call <a href={`tel:${SITE.tel}`}>{SITE.phone}</a> or send a note. We can ship anywhere in the country.
+                    </p>
+                    <Inquiry v={v} key={v.id} />
+                  </>
+                )}
               </div>
             </aside>
           </div>
@@ -273,7 +287,7 @@ export default function Vehicle() {
           <span>{money(v.price)}</span>
         </div>
         <a className="btn ghost sm" href={`tel:${SITE.tel}`}>Call</a>
-        <button className="btn sm" onClick={() => glideTo(ask.current)}>Ask about this car</button>
+        <button className="btn sm" onClick={() => glideTo(ask.current)}>Ask or book a visit</button>
       </div>
       <Footer />
     </>

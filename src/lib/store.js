@@ -225,6 +225,24 @@ export async function runAgent(agent, payload = {}) {
   return data.result
 }
 
+/** Call one of our edge functions. Throws with the function's own message when it refuses. */
+async function callFn(name, body) {
+  if (DEMO) throw new Error('This needs the database.')
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    const said = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(said && /\s/.test(said) ? said : 'That did not go through. Try again or call us.')
+  }
+  return data
+}
+export const appointment = (action, payload = {}) => callFn('appointments', { action, ...payload })
+export const googleConnection = (action) => callFn('google', { action })
+export async function listAppointments() {
+  const { data, error } = await supabase.from('appointment_requests').select('*').order('created_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return data
+}
+
 export async function latestBriefing() {
   const { data, error } = await supabase.from('briefings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
