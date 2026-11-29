@@ -6,7 +6,7 @@ import {
   listCustomers, listOpportunities, listTasks, OPEN_STATUSES, OPP_TYPES, RATINGS, removeCustomerVehicle, saveCustomer,
   saveCustomerVehicle, saveTask, setStatus, SOURCES, STATUSES, TASK_TYPES, today, updateOpportunity,
 } from '../../lib/crm'
-import { money } from '../../lib/store'
+import { listConversations, money } from '../../lib/store'
 
 const day = (d) => (d ? new Date(d.length === 10 ? `${d}T12:00` : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
 const daysAhead = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
@@ -435,6 +435,69 @@ export function CustomerDetail({ who }) {
           )}
         </div>
       </div>
+    </>
+  )
+}
+
+/* ---------- concierge ---------- */
+
+// A stored conversation holds everything exchanged with the model. Staff read the words only.
+const spoken = (messages) => messages.flatMap((m) => {
+  const text = typeof m.content === 'string' ? m.content : m.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n')
+  return text.trim() ? [{ from: m.role === 'user' ? 'Visitor' : 'Concierge', text }] : []
+})
+
+export function ConciergeLog() {
+  const { data, error } = useLoad(listConversations)
+  const [open, setOpen] = useState(null)
+  const [only, setOnly] = useState(false)
+  const rows = (data ?? []).filter((c) => c.turns > 0 && (!only || c.lead))
+  const c = rows.find((x) => x.id === open)
+  if (c) {
+    return (
+      <>
+        <button className="back link" onClick={() => setOpen(null)}>← Concierge</button>
+        <h1>{c.lead?.name ?? 'Visitor'}</h1>
+        <p className="quiet" style={{ marginTop: '0.4rem' }}>{[when(c.created_at), c.page && `started on ${c.page}`, `${c.turns} messages`].filter(Boolean).join(' · ')}</p>
+        {c.lead && (
+          <div className="panel" style={{ marginTop: '1.25rem' }}>
+            <dl className="sticker">
+              {[['Wants', c.lead.wants?.replace(/_/g, ' ')], ['Intent', c.lead.intent], ['Car', c.lead.car], ['Phone', c.lead.phone], ['Email', c.lead.email], ['Preferred time', c.lead.preferred_time]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+            <p style={{ marginTop: '1rem' }}>{c.lead.summary}</p>
+            {c.customer_id && <p style={{ marginTop: '1rem' }}><Link className="link" to={`/admin/crm/customers/${c.customer_id}`}>Open this customer</Link></p>}
+          </div>
+        )}
+        <h2 className="block" style={{ fontSize: '1.05rem' }}>Conversation</h2>
+        <ol className="timeline">
+          {spoken(c.messages).map((m, i) => <li key={i} className={m.from === 'Concierge' ? 'a-agent' : ''}><div><b>{m.from}</b></div><p>{m.text}</p></li>)}
+        </ol>
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="section-head" style={{ marginBottom: 0 }}><h1>Concierge</h1><p className="count">{data ? `${rows.length} chats` : ''}</p></div>
+      <div className="filters"><label className="small"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Only chats that became a lead</label></div>
+      <Problem error={error} />
+      {!data ? <p className="quiet">Loading.</p> : rows.length === 0 ? <p className="notice" style={{ marginTop: '1rem' }}>No chats yet. Conversations with the site's concierge appear here.</p> : (
+        <div className="table-scroll">
+          <table className="table">
+            <thead><tr><th>Visitor</th><th>Wants</th><th>Intent</th><th>Summary</th><th>Messages</th><th>Last message</th></tr></thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.id}>
+                  <td><button className="link" onClick={() => setOpen(x.id)}><b>{x.lead?.name ?? 'Visitor'}</b></button><div className="small quiet">{x.lead?.phone || x.lead?.email || 'no contact left'}</div></td>
+                  <td>{x.lead?.wants?.replace(/_/g, ' ')}</td>
+                  <td>{x.lead?.intent && <Rating r={{ high: 'Hot', medium: 'Warm', low: 'Cold' }[x.lead.intent]} />}</td>
+                  <td className="small">{x.lead?.summary ?? spoken(x.messages)[0]?.text.slice(0, 140)}</td>
+                  <td>{x.turns}</td><td className="small">{when(x.updated_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

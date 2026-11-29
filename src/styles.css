@@ -467,6 +467,31 @@ input[type='checkbox'] { accent-color: var(--neon); width: 1.05rem; height: 1.05
 .contact-list a:hover { color: var(--neon-hi); }
 .empty { display: grid; gap: 1.5rem; justify-items: start; margin-top: 2rem; color: var(--muted); }
 
+/* ---------- concierge chat ---------- */
+.chat-launch { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 35; min-height: 3rem; padding: 0 1.25rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(16, 20, 26, 0.82); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); color: #fff; font-weight: 600; font-stretch: 112%; font-size: 0.9rem; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5); transition: border-color 0.25s, background 0.25s, bottom 0.5s var(--ease), transform 0.2s var(--ease); }
+.chat-launch::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 0.6rem; border-radius: 50%; background: var(--neon-hi); box-shadow: 0 0 10px var(--neon); vertical-align: 0.08em; }
+.chat-launch:hover { border-color: var(--neon-hi); }
+.chat-launch:active { transform: scale(0.97); }
+.chat-launch.open::before { display: none; }
+/* Sit above the price bar on a car's page when that bar is showing. */
+body:has(.buybar.on) .chat-launch { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.4rem); }
+.chat { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.75rem); z-index: 36; width: min(24rem, calc(100vw - 2rem)); height: min(34rem, calc(100svh - 7rem)); display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); opacity: 0; visibility: hidden; transform: translateY(1rem) scale(0.98); transform-origin: bottom right; transition: opacity 0.3s ease, transform 0.45s var(--ease), visibility 0s 0.3s; }
+.chat.on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s ease, transform 0.45s var(--ease); }
+.chat header { display: grid; gap: 0.15rem; padding: 1rem 1.1rem 0.85rem; border-bottom: 1px solid var(--line); }
+.chat header b { font-stretch: 125%; font-weight: 500; }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.1rem; }
+.msg { max-width: 86%; padding: 0.6rem 0.85rem; border-radius: 14px; font-size: 0.95rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; animation: fade-up 0.4s var(--ease) both; }
+.msg.concierge { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 4px; }
+.msg.you { align-self: flex-end; background: var(--neon); color: #fff; border-bottom-right-radius: 4px; }
+.msg a { color: var(--neon-hi); font-weight: 600; }
+.msg.typing { display: flex; gap: 0.3rem; padding: 0.85rem; }
+.msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: pulse 1.1s ease-in-out infinite; }
+.msg.typing i:nth-child(2) { animation-delay: 0.18s; }
+.msg.typing i:nth-child(3) { animation-delay: 0.36s; }
+.chat form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--line); }
+.chat form input { flex: 1; min-width: 0; min-height: 2.6rem; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); }
+.chat form input:focus { outline: none; border-color: var(--neon-hi); }
+
 /* ---------- valuation ---------- */
 .value .split-lead p { max-width: 40ch; }
 .powered { display: inline-flex; align-items: center; gap: 0.9rem; margin-top: 0.5rem; text-decoration: none; color: var(--muted); font-size: 0.875rem; }

@@ -37,6 +37,15 @@ The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is 
 - Still to build, in order: the rest of the CRM (email templates and sending, DealerCenter import, duplicates and merge, reports, appraisal analytics); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
 - Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
 
+## Agents
+
+Approved team: concierge (site chat), front desk (lead triage and replies), payments (watches Stripe, prepares actions), credit desk, inventory, manager (daily briefing). Standing rules: no agent is given Social Security numbers, dates of birth or licence numbers, and none may refund, capture or release money without a staff click. Every agent writes to `activities` with `actor = 'agent'`.
+
+- Built: the concierge. `supabase/functions/concierge/index.ts` runs a Claude Opus 5.5 tool loop on the Messages API (three tools: search inventory, read one listing, save a lead). Conversations are stored whole in `concierge_conversations` and shown at `/admin/concierge`; a saved lead goes through `inquiries` into the CRM as source "Concierge Chat", with a task when the visitor wants a visit or a call. The widget is `src/components/Concierge.jsx`.
+- Limits: 40 visitor messages a conversation, 1,500 characters a message, 8 new conversations an hour from one address. Effort is `low`; refusals fall back server-side.
+- The key is the function secret `ANTHROPIC-API-KEY-CDC`. As of 2026-11-29 the API rejects it: the key is not scoped to a workspace. Until a workspace-scoped key replaces it the concierge answers every message with its "please call" line. No real conversation has been tested yet.
+- Not built: the other five agents.
+
 ## Valuation page and SpecScan
 
 - `/sell-your-car` (with `/value` and `/sell` redirecting to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.

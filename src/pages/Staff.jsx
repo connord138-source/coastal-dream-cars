@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import mark from '../assets/logo-mark.webp'
 import sign from '../assets/logo-sign.webp'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
-import { CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
+import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -521,6 +521,7 @@ export default function Staff() {
             <NavLink className={item} to="/admin/crm/pipeline">Pipeline</NavLink>
             <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
             <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
+            <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
             <NavLink className={item} to="/admin/leads">Website messages</NavLink>
@@ -539,6 +540,7 @@ export default function Staff() {
             <Route path="crm/customers" element={crm(<Customers />)} />
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="concierge" element={crm(<ConciergeLog />)} />
             <Route path="inventory" element={<Listings />} />
             <Route path="inventory/new" element={<Editor />} />
             <Route path="inventory/:id/edit" element={<Editor />} />

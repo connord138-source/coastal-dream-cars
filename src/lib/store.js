@@ -166,6 +166,20 @@ export async function requestValuation(lead) {
   return BY_HAND
 }
 
+/** One turn with the site's concierge. The conversation itself is kept by the `concierge` edge function. */
+export async function askConcierge(body) {
+  const { data, error } = await supabase.functions.invoke('concierge', { body })
+  if (error || !data?.reply) throw error ?? new Error('no reply')
+  return data
+}
+
+/** Concierge conversations, newest first. Staff only. */
+export async function listConversations() {
+  const { data, error } = await supabase.from('concierge_conversations').select('*').order('updated_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return data
+}
+
 export async function listInquiries() {
   if (DEMO) {
     try { return JSON.parse(localStorage.getItem('cdc.inquiries') || '[]') } catch { return [] }

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { glideTo, jumpTo, routeSettled, ScrollProgress, startSmoothScroll } from './lib/motion'
+import Concierge from './components/Concierge'
+import { DEMO } from './lib/store'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
 import Vehicle from './pages/Vehicle'
@@ -35,6 +37,7 @@ export default function App() {
     <>
       <ScrollTop />
       {!staff && <ScrollProgress />}
+      {!staff && !DEMO && <Concierge />}
       <Suspense fallback={null}>
         {/* Public addresses match the old site, so existing links and search results keep working. */}
         <Routes>
