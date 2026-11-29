@@ -5,8 +5,9 @@ import Home from './pages/Home'
 import Inventory from './pages/Inventory'
 import Vehicle from './pages/Vehicle'
 import Value from './pages/Value'
+import { About, Contact, PreviouslySold } from './pages/Simple'
 
-// Staff tools are loaded only when someone opens /staff.
+// Staff tools are loaded only when someone opens /admin.
 const Staff = lazy(() => import('./pages/Staff'))
 
 function ScrollTop() {
@@ -28,20 +29,27 @@ function ScrollTop() {
 }
 
 export default function App() {
-  const staff = useLocation().pathname.startsWith('/staff')
+  const staff = /^\/(admin|staff|login)/.test(useLocation().pathname)
   useEffect(() => (staff ? undefined : startSmoothScroll()), [staff])
   return (
     <>
       <ScrollTop />
       {!staff && <ScrollProgress />}
       <Suspense fallback={null}>
+        {/* Public addresses match the old site, so existing links and search results keep working. */}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/inventory/:slug" element={<Vehicle />} />
-          <Route path="/value" element={<Value />} />
-          <Route path="/sell" element={<Navigate to="/value" replace />} />
-          <Route path="/staff/*" element={<Staff />} />
+          <Route path="/previously-sold" element={<PreviouslySold />} />
+          <Route path="/sell-your-car" element={<Value />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/admin/*" element={<Staff />} />
+          <Route path="/value" element={<Navigate to="/sell-your-car" replace />} />
+          <Route path="/sell" element={<Navigate to="/sell-your-car" replace />} />
+          <Route path="/staff/*" element={<Navigate to="/admin" replace />} />
+          <Route path="/login" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<Inventory />} />
         </Routes>
       </Suspense>

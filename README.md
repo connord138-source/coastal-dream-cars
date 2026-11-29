@@ -3,7 +3,7 @@
 Public site, 3D walkthrough viewer and staff tools for coastaldreamcars.com.
 
 - **Stack:** Vite + React, Three.js with the Spark Gaussian-splat renderer, Supabase (database, auth, storage), deployable to Cloudflare Pages.
-- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), value your car (`/value`), staff (`/staff`).
+- **Pages:** home, inventory, vehicle page (3D walkthrough + photos + spec sheet + inquiry form), value your car (`/sell-your-car`), about, contact, previously sold, staff (`/admin`).
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.js` are the inventory, any email/password signs in at `/staff`, and edits and uploads stay in that browser.
+With no `.env` the site runs in **preview mode**: the 12 cars in `src/lib/seed.js` are the inventory, any email/password signs in at `/admin`, and edits and uploads stay in that browser.
 
 ## Connect the database
 

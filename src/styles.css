@@ -451,6 +451,22 @@ input[type='checkbox'] { accent-color: var(--neon); width: 1.05rem; height: 1.05
 .split-lead p { font-size: 1.125rem; }
 @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
 
+/* ---------- about, contact, previously sold ---------- */
+.prose { display: grid; gap: 1.25rem; justify-items: start; }
+.prose .lede { font-stretch: 112%; font-size: clamp(1.25rem, 2vw, 1.6rem); line-height: 1.35; color: #fff; }
+.prose p { color: #b4bfcc; max-width: 46ch; }
+.prose .btn-row { margin-top: 0.75rem; }
+.why { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 4rem); padding-block: var(--space); margin-top: var(--space); border-top: 1px solid var(--line); }
+.why h2 { font-size: clamp(1.35rem, 2.2vw, 1.9rem); margin-bottom: 0.8rem; }
+.why p { color: var(--muted); max-width: 34ch; }
+@media (max-width: 760px) { .why { grid-template-columns: 1fr; } }
+.contact-list { margin: 1rem 0 0; display: grid; border-top: 1px solid var(--line-strong); }
+.contact-list div { display: grid; grid-template-columns: 5.5rem 1fr; gap: 1rem; align-items: baseline; padding: 0.95rem 0; border-bottom: 1px solid var(--line); }
+.contact-list dd { margin: 0; display: grid; gap: 0.15rem; font-size: 1.0625rem; }
+.contact-list a { text-decoration: none; }
+.contact-list a:hover { color: var(--neon-hi); }
+.empty { display: grid; gap: 1.5rem; justify-items: start; margin-top: 2rem; color: var(--muted); }
+
 /* ---------- valuation ---------- */
 .value .split-lead p { max-width: 40ch; }
 .powered { display: inline-flex; align-items: center; gap: 0.9rem; margin-top: 0.5rem; text-decoration: none; color: var(--muted); font-size: 0.875rem; }

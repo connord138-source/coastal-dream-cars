@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import mark from '../assets/logo-mark.webp'
 import sign from '../assets/logo-sign.webp'
-import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -66,7 +66,7 @@ function Listings() {
     <>
       <div className="section-head" style={{ marginBottom: 0 }}>
         <h1>Listings</h1>
-        <Link className="btn" to="/staff/new">Add a car</Link>
+        <Link className="btn" to="/admin/inventory/new">Add a car</Link>
       </div>
       {rows === null ? <p className="quiet">Loading.</p> : rows.length === 0 ? (
         <p className="notice" style={{ marginTop: '1.5rem' }}>No cars yet. Add the first one to put it on the site.</p>
@@ -78,12 +78,12 @@ function Listings() {
               {rows.map((v) => (
                 <tr key={v.id}>
                   <td><Photo photo={v.photos?.[0]} size="thumb" alt="" /></td>
-                  <td><Link to={`/staff/${v.id}`}><b>{title(v)}</b></Link><div className="small quiet">{v.vin}</div></td>
+                  <td><Link to={`/admin/inventory/${v.id}/edit`}><b>{title(v)}</b></Link><div className="small quiet">{v.vin}</div></td>
                   <td>{v.stock}</td>
                   <td>{money(v.price)}</td>
                   <td style={{ textTransform: 'capitalize' }}>{v.status}</td>
                   <td>{scanTag(v)}</td>
-                  <td><Link className="link" to={`/staff/${v.id}`}>Edit</Link></td>
+                  <td><Link className="link" to={`/admin/inventory/${v.id}/edit`}>Edit</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -137,7 +137,7 @@ function Inquiries() {
   useEffect(() => { listInquiries().then(setRows) }, [])
   return (
     <>
-      <h1>Messages</h1>
+      <h1>Leads</h1>
       {rows === null ? <p className="quiet">Loading.</p> : rows.length === 0 ? (
         <p className="notice" style={{ marginTop: '1.5rem' }}>No messages yet. Questions sent from a car's page and the sell form land here.</p>
       ) : (
@@ -296,7 +296,7 @@ function ScanEditor({ v, set, busy, setBusy, setError }) {
 function Editor() {
   const { id } = useParams()
   const nav = useNavigate()
-  const isNew = id === 'new'
+  const isNew = !id // /admin/inventory/new has no id; /admin/inventory/:id/edit does
   const [v, set] = useState(isNew ? BLANK : null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -340,7 +340,7 @@ function Editor() {
       const row = await saveVehicle({ ...v, year: num(v.year), price: num(v.price), was_price: num(v.was_price), mileage: num(v.mileage) })
       set(row)
       setSaved(true)
-      if (isNew) nav(`/staff/${row.id}`, { replace: true })
+      if (isNew) nav(`/admin/inventory/${row.id}/edit`, { replace: true })
     } catch (err) {
       setError(`The listing was not saved (${err.message}). Your changes are still on this page.`)
     }
@@ -349,7 +349,7 @@ function Editor() {
   const remove = async () => {
     if (!confirmDelete) return setConfirmDelete(true)
     await deleteVehicle(v.id)
-    nav('/staff')
+    nav('/admin/inventory')
   }
 
   return (
@@ -507,21 +507,25 @@ export default function Staff() {
     <div className="staff">
       {DEMO && <div className="demo-flag">Preview mode: changes are saved in this browser only until the database is connected.</div>}
       <div className="staff-bar">
-        <Link to="/staff" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Staff</span></div></Link>
+        <Link to="/admin" className="wordmark"><img src={mark} alt="" width="726" height="150" /><div><b>Coastal Dream Cars</b><span>Staff</span></div></Link>
         <nav>
-          <Link to="/staff">Listings</Link>
-          <Link to="/staff/messages">Messages</Link>
-          <Link to="/staff/account">Account</Link>
+          <Link to="/admin/inventory">Inventory</Link>
+          <Link to="/admin/leads">Leads</Link>
+          <Link to="/admin/account">Account</Link>
           <Link to="/">View site</Link>
           <button className="btn sm on-dark" onClick={async () => { await signOut(); setSession(null) }}>Sign out</button>
         </nav>
       </div>
       <div className="staff-main">
+        {/* Addresses match the old site's admin, so staff bookmarks keep working. */}
         <Routes>
-          <Route index element={<Listings />} />
-          <Route path="messages" element={<Inquiries />} />
+          <Route index element={<Navigate to="/admin/inventory" replace />} />
+          <Route path="inventory" element={<Listings />} />
+          <Route path="inventory/new" element={<Editor />} />
+          <Route path="inventory/:id/edit" element={<Editor />} />
+          <Route path="leads" element={<Inquiries />} />
           <Route path="account" element={<Account email={session.email} />} />
-          <Route path=":id" element={<Editor />} />
+          <Route path="*" element={<Navigate to="/admin/inventory" replace />} />
         </Routes>
       </div>
     </div>

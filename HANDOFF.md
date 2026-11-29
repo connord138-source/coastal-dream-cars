@@ -26,9 +26,18 @@ House style and checks borrow from the Scrolltide AI Studio skill (github.com/sc
 - Services live in `src/components/Switcher.jsx`. Its copy only restates what the old site said; confirm before adding claims.
 - `useVehicles` caches the last inventory fetch so page changes render at once.
 
+## Rebuilding the old Base44 site
+
+The old site at coastaldreamcars.com (Base44 app `6a53994fff9890d18b7307c9`) is being rebuilt here in full, addresses included. Mapped from its public code on 2026-11-29: 21 admin screens, 18 record types, 24 server functions, Stripe deposits, calendar sync, an AI concierge chat. Its server functions and data have not been seen yet (sign-in was refused; an export is needed).
+
+- Done: the staff tools live at `/admin` (`/admin/inventory`, `/admin/inventory/new`, `/admin/inventory/:id/edit`, `/admin/leads`), and the public addresses match the old site: `/sell-your-car`, `/about`, `/contact`, `/previously-sold`. `/staff`, `/login`, `/sell` and `/value` redirect.
+- Old vehicle links used Base44 record ids (`/inventory/<id>`); ours use slugs. They cannot be mapped until the data export arrives.
+- Still to build, in order: CRM core (customers, leads, pipeline, tasks, Today, activity, email templates, DealerCenter import, duplicates, reports); inventory extras (VIN decode, landed cost, CARFAX, video, CarGurus and Cars.com feeds); appointments and credit applications; Stripe flows (reservations, private offers, detailing deposits); concierge chat.
+- Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
+
 ## Valuation page and SpecScan
 
-- `/value` (and `/sell`, which redirects to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
+- `/sell-your-car` (with `/value` and `/sell` redirecting to it) takes a VIN, mileage, plan (trade in, sell, consign), condition and contact details. The VIN is checked against the public NHTSA decoder so the shopper sees their car named.
 - The page calls the `valuation` edge function (`supabase/functions/valuation/index.ts`, deployed with JWT checking off because the form is public). The function saves the lead first, then calls SpecScan's partner endpoint with the secret `SPECSCAN_PARTNER_KEY`, and returns only SpecScan's `customer` block. The staff detail is saved in `inquiries.valuation` and shown under the message in the staff tools.
 - The figure is an estimate, never an "offer": the label and terms line come from SpecScan and are shown as given. With no figure the page says the car will be valued by hand.
 - Shoppers can insert messages but cannot write `inquiries.valuation` (column grants in migration 0003).

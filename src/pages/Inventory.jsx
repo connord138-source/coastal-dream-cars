@@ -14,7 +14,10 @@ const SORTS = {
 }
 
 export default function Inventory() {
-  const { vehicles, loading, error } = useVehicles()
+  const all = useVehicles()
+  const { loading, error } = all
+  // Sold cars have their own page.
+  const vehicles = useMemo(() => all.vehicles.filter((v) => v.status !== 'sold'), [all.vehicles])
   const [body, setBody] = useState('All')
   const [sort, setSort] = useState('Price, high to low')
   const [only3d, setOnly3d] = useState(false)
