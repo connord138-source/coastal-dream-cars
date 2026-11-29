@@ -142,7 +142,7 @@ function FrontDesk({ o, c, who, reload, run }) {
             <b>{fd.reply_subject}</b>
             <p>{fd.reply_body}</p>
             <div className="btn-row">
-              <button className="btn sm" onClick={() => navigator.clipboard.writeText(fd.reply_body).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })}>{copied ? 'Copied' : 'Copy reply'}</button>
+              <button className="btn sm" onClick={() => navigator.clipboard.writeText(fd.reply_body).then(() => 'Copied', () => 'Select the text to copy it').then((msg) => { setCopied(msg); setTimeout(() => setCopied(false), 2500) })}>{copied || 'Copy reply'}</button>
               {c.primary_email && !c.do_not_email && <a className="btn sm ghost" href={`mailto:${c.primary_email}?subject=${encodeURIComponent(fd.reply_subject)}&body=${encodeURIComponent(fd.reply_body)}`}>Open in email</a>}
             </div>
           </div>
