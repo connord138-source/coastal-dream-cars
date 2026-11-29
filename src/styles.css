@@ -619,6 +619,19 @@ body:has(.buybar.on) .chat-launch { bottom: calc(max(1rem, env(safe-area-inset-b
   .staff-side nav a, .staff-side nav button { width: auto; white-space: nowrap; }
 }
 
+/* Agent panels: amber marks anything an agent wrote, here and in the activity log. */
+.agent { display: grid; gap: 0.75rem; margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-left: 2px solid var(--amber); border-radius: var(--r-sm); background: var(--surface); }
+.agent-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.agent-head .hud { color: var(--amber); }
+/* Suggested tasks can be long; let those buttons wrap instead of running off the page. */
+.agent .btn-row .btn { white-space: normal; text-align: left; min-height: 2.4rem; padding-block: 0.4rem; }
+.agent-lede { font-size: 1.05rem; line-height: 1.45; max-width: 75ch; }
+.agent-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.agent-list li { display: grid; gap: 0.15rem; padding: 0.6rem 0; border-top: 1px solid var(--line); justify-items: start; }
+.agent-cautions { margin: 0; padding: 0.7rem 1rem 0.7rem 2rem; display: grid; gap: 0.25rem; }
+.draft { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; border-radius: var(--r-sm); background: var(--bg); border: 1px solid var(--line); }
+.draft p { white-space: pre-wrap; color: #c3ccd8; max-width: 70ch; }
+
 /* CRM */
 .back { display: inline-block; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 1.5rem 0 0.5rem; }
@@ -666,6 +679,7 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 .deal-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.35rem; }
 .deal .mini { min-height: 1.9rem; font-size: 0.78rem; padding: 0 0.4rem; max-width: 9.5rem; }
 .cust { display: grid; grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; align-items: start; }
+.cust > * { min-width: 0; }
 @media (max-width: 1000px) { .cust { grid-template-columns: minmax(0, 1fr); } }
 .head-status { display: flex; gap: 0.4rem; }
 .checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.9rem; }

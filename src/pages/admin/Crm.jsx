@@ -6,7 +6,7 @@ import {
   listCustomers, listOpportunities, listTasks, OPEN_STATUSES, OPP_TYPES, RATINGS, removeCustomerVehicle, saveCustomer,
   saveCustomerVehicle, saveTask, setStatus, SOURCES, STATUSES, TASK_TYPES, today, updateOpportunity,
 } from '../../lib/crm'
-import { listConversations, money } from '../../lib/store'
+import { latestBriefing, listConversations, money, runAgent } from '../../lib/store'
 
 const day = (d) => (d ? new Date(d.length === 10 ? `${d}T12:00` : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
 const daysAhead = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
@@ -76,6 +76,82 @@ function TaskForm({ who, customer_id = null, opportunity_id = null, done }) {
   )
 }
 
+/* ---------- agents ---------- */
+
+/** A button that runs an agent and reports failure in place. */
+function AgentButton({ label, busyLabel, run, className = 'btn sm ghost' }) {
+  const [state, setState] = useState(null) // null | 'busy' | an error message
+  const go = async () => { setState('busy'); try { await run(); setState(null) } catch (e) { setState(e.message) } }
+  return (
+    <>
+      <button type="button" className={className} disabled={state === 'busy'} onClick={go}>{state === 'busy' ? busyLabel : label}</button>
+      {state && state !== 'busy' && <span className="small notice err" role="alert">{state}</span>}
+    </>
+  )
+}
+
+/** The manager agent's briefing at the top of Today. Written on request, never automatically. */
+function Briefing() {
+  const { data, reload } = useLoad(latestBriefing)
+  const b = data?.content
+  return (
+    <section className="agent">
+      <div className="agent-head">
+        <span className="hud">Manager briefing{data ? ` · ${when(data.created_at)}` : ''}</span>
+        <AgentButton label={data ? 'Write a fresh one' : 'Write today\u2019s briefing'} busyLabel="Reading the numbers" run={() => runAgent('manager').then(reload)} />
+      </div>
+      {!b ? <p className="quiet small">No briefing yet. The manager agent reads your leads, tasks, chats and inventory and says what matters today.</p> : (
+        <>
+          <p className="agent-lede">{b.headline}</p>
+          {b.priorities.length > 0 && (
+            <ol className="agent-list">
+              {b.priorities.map((x, i) => (
+                <li key={i}><b>{x.title}</b><span className="small quiet">{x.why}</span>{x.customer_id && <Link className="small link" to={`/admin/crm/customers/${x.customer_id}`}>Open customer</Link>}</li>
+              ))}
+            </ol>
+          )}
+          {b.watch.length > 0 && <p className="small quiet">Keep an eye on: {b.watch.join(' ')}</p>}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** The front desk agent's read on one lead, with its suggestions as things staff can apply. */
+function FrontDesk({ o, c, who, reload, run }) {
+  const fd = o.metadata?.front_desk
+  const [copied, setCopied] = useState(false)
+  const due = (n) => { const d = new Date(); d.setDate(d.getDate() + Math.max(0, Math.round(n))); return d.toLocaleDateString('en-CA') }
+  return (
+    <div className="agent">
+      <div className="agent-head">
+        <span className="hud">Front desk{fd ? ` · ${when(fd.at)}` : ''}</span>
+        <AgentButton label={fd ? 'Ask again' : 'Ask the front desk'} busyLabel="Reading the lead" run={() => runAgent('front_desk', { opportunity_id: o.id }).then(reload)} />
+      </div>
+      {fd && (
+        <>
+          <p className="agent-lede">{fd.read}</p>
+          <p className="small"><b>Next:</b> {fd.next_step}</p>
+          {fd.cautions.length > 0 && <ul className="notice warn small agent-cautions">{fd.cautions.map((x) => <li key={x}>{x}</li>)}</ul>}
+          <div className="btn-row">
+            {fd.rating !== o.rating && <button className="btn sm ghost" onClick={() => run(() => updateOpportunity(o.id, { rating: fd.rating }))}>Rate it {fd.rating}</button>}
+            <button className="btn sm ghost" onClick={() => run(() => saveTask({ title: fd.task_title, task_type: fd.task_type, due_date: due(fd.task_due_in_days), due_time: null, customer_id: o.customer_id, opportunity_id: o.id }, who))}>Add task: {fd.task_title}</button>
+          </div>
+          <div className="draft">
+            <span className="hud">Draft reply</span>
+            <b>{fd.reply_subject}</b>
+            <p>{fd.reply_body}</p>
+            <div className="btn-row">
+              <button className="btn sm" onClick={() => navigator.clipboard.writeText(fd.reply_body).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })}>{copied ? 'Copied' : 'Copy reply'}</button>
+              {c.primary_email && !c.do_not_email && <a className="btn sm ghost" href={`mailto:${c.primary_email}?subject=${encodeURIComponent(fd.reply_subject)}&body=${encodeURIComponent(fd.reply_body)}`}>Open in email</a>}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 /* ---------- today ---------- */
 
 const LeadList = ({ rows, empty }) => (rows.length === 0 ? <p className="quiet small">{empty}</p> : (
@@ -106,6 +182,7 @@ export function Today({ who }) {
   return (
     <>
       <h1>Today</h1>
+      <Briefing />
       <dl className="stats">
         <div><dt>New leads</dt><dd>{fresh.length}</dd></div>
         <div><dt>Follow-ups due</dt><dd>{follow.length}</dd></div>
@@ -385,6 +462,7 @@ export function CustomerDetail({ who }) {
                   {o.original_message && <p className="small" style={{ whiteSpace: 'pre-wrap' }}>{o.original_message}</p>}
                   <ValuationLine v={inquiries.find((i) => i.opportunity_id === o.id)?.valuation} />
                   {o.status === 'Sold' && <p className="small">Sold {day(o.sale_date)}{o.sale_price ? ` for ${money(o.sale_price)}` : ''}</p>}
+                  {!CLOSED.includes(o.status) && <FrontDesk o={o} c={c} who={who} reload={reload} run={run} />}
                 </article>
               ))}
               {opp ? (

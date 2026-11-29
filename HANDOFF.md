@@ -46,7 +46,12 @@ Approved team: concierge (site chat), front desk (lead triage and replies), paym
 - The key is the function secret `ANTHROPIC-KEY` (falling back to `ANTHROPIC_KEY`, then `ANTHROPIC_API_KEY`). It must be a key created inside a workspace; an organisation-level key is rejected.
 - Tested live on 2026-11-29: inventory answers, a listing question it could not answer (it said so and offered a check by VIN), refusing to negotiate or quote payments, lead capture with a visit task, a second save in one conversation becoming an update, refusing a Social Security number, an instruction-override attempt and an off-topic question. About 2 cents a visitor message.
 - Known gap: when the concierge saves a second time in one conversation, the stored `lead.wants` is overwritten by the newer one (the CRM keeps both notes).
-- Not built: the other five agents.
+- Built: front desk, inventory and manager, in `supabase/functions/staff-agents/index.ts` (signed-in staff only; one Claude Opus 5.5 request each, returning a fixed shape). None of them sends, publishes or changes a record; staff apply suggestions with a click.
+  - Front desk: on a lead (customer page, Opportunities), reads the lead, history and listing and returns a read, a rating, a next step, a task and a draft reply. Stored in `opportunities.metadata.front_desk` and logged as an agent activity. It is not shown date of birth.
+  - Inventory: in the listing editor, checks the record for gaps and contradictions and drafts a description from the entered facts only.
+  - Manager: on Today, writes a briefing from open leads, tasks, concierge chats and inventory into `briefings`. On request only; nothing runs on a schedule yet.
+  - Tested live 2026-11-29 with test leads, about 10 to 14 seconds a request.
+- Not built: payments and credit desk (they wait on Stripe and credit applications). Front desk cannot send email until an email service is chosen; today it drafts and staff send.
 
 ## Valuation page and SpecScan
 

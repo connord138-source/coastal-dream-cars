@@ -7,7 +7,7 @@ import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
 import {
-  changePassword, DEMO, deleteVehicle, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
+  changePassword, DEMO, deleteVehicle, runAgent, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
   saveVehicle, signIn, signOut, title, uploadFile,
 } from '../lib/store'
 
@@ -399,6 +399,7 @@ function Editor() {
               <textarea value={v.description ?? ''} onChange={(e) => set({ ...v, description: e.target.value })} />
               <small>Confirmed details only. This is the first thing shoppers read under the price.</small>
             </label>
+            {!DEMO && <ListingCheck v={v} use={(description) => { setSaved(false); set({ ...v, description }) }} />}
             <label className="field">
               <span>Equipment and history, one item per line</span>
               <textarea
@@ -465,6 +466,41 @@ function Editor() {
 }
 
 /* ---------- shell ---------- */
+
+/* ---------- listing check ---------- */
+
+/** The inventory agent's check of the listing as it stands in the editor, saved or not. */
+function ListingCheck({ v, use }) {
+  const [state, setState] = useState(null) // null | 'busy' | { result } | { error }
+  const check = async () => {
+    setState('busy')
+    try { setState({ result: await runAgent('inventory', { vehicle: v }) }) } catch (e) { setState({ error: e.message }) }
+  }
+  const r = state?.result
+  return (
+    <div className="agent">
+      <div className="agent-head">
+        <span className="hud">Inventory agent</span>
+        <button type="button" className="btn sm ghost" disabled={state === 'busy'} onClick={check}>{state === 'busy' ? 'Checking the listing' : r ? 'Check again' : 'Check this listing'}</button>
+      </div>
+      {state?.error && <p className="notice err small" role="alert">{state.error}</p>}
+      {!state && <p className="quiet small">Checks the details for gaps and contradictions and drafts a description from what is entered. It adds nothing that is not in the listing.</p>}
+      {r && (
+        <>
+          {r.issues.length === 0 ? <p className="small">Nothing to fix.</p> : (
+            <ul className="agent-list">{r.issues.map((x, i) => <li key={i}><b>{x.field.replace(/_/g, ' ')}</b><span className="small quiet">{x.problem}</span></li>)}</ul>
+          )}
+          <div className="draft">
+            <span className="hud">Suggested description</span>
+            <p>{r.suggested_description}</p>
+            <div className="btn-row"><button type="button" className="btn sm" onClick={() => use(r.suggested_description)}>Use this description</button></div>
+          </div>
+          {r.left_out.length > 0 && <p className="small quiet">Worth adding if true: {r.left_out.join('; ')}.</p>}
+        </>
+      )}
+    </div>
+  )
+}
 
 /* ---------- account ---------- */
 

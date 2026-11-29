@@ -173,6 +173,26 @@ export async function askConcierge(body) {
   return data
 }
 
+const AGENT_ERRORS = {
+  not_configured: 'The agents have no Anthropic key yet.', staff_only: 'Only signed-in staff can use the agents.',
+  busy: 'The model is busy. Try again in a minute.', declined: 'The model declined that request.',
+}
+/** Ask one of the back-office agents (front_desk, inventory, manager). Returns its result; it changes nothing by itself. */
+export async function runAgent(agent, payload = {}) {
+  const { data, error } = await supabase.functions.invoke('staff-agents', { body: { agent, ...payload } })
+  if (error) {
+    const code = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(AGENT_ERRORS[code] ?? 'The agent could not answer. Try again.')
+  }
+  return data.result
+}
+
+export async function latestBriefing() {
+  const { data, error } = await supabase.from('briefings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  return data
+}
+
 /** Concierge conversations, newest first. Staff only. */
 export async function listConversations() {
   const { data, error } = await supabase.from('concierge_conversations').select('*').order('updated_at', { ascending: false }).limit(200)
