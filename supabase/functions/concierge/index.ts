@@ -88,7 +88,7 @@ async function sha(s: string) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
-  const key = Deno.env.get('ANTHROPIC-API-KEY-CDC') ?? Deno.env.get('ANTHROPIC_API_KEY_CDC') ?? Deno.env.get('ANTHROPIC_API_KEY')
+  const key = Deno.env.get('ANTHROPIC-KEY') ?? Deno.env.get('ANTHROPIC_KEY') ?? Deno.env.get('ANTHROPIC_API_KEY')
   if (!key) return json({ reply: SORRY, error: 'not_configured' })
 
   const b = await req.json().catch(() => null)

@@ -43,7 +43,7 @@ Approved team: concierge (site chat), front desk (lead triage and replies), paym
 
 - Built: the concierge. `supabase/functions/concierge/index.ts` runs a Claude Opus 5.5 tool loop on the Messages API (three tools: search inventory, read one listing, save a lead). Conversations are stored whole in `concierge_conversations` and shown at `/admin/concierge`; a saved lead goes through `inquiries` into the CRM as source "Concierge Chat", with a task when the visitor wants a visit or a call. The widget is `src/components/Concierge.jsx`.
 - Limits: 40 visitor messages a conversation, 1,500 characters a message, 8 new conversations an hour from one address. Effort is `low`; refusals fall back server-side.
-- The key is the function secret `ANTHROPIC-API-KEY-CDC`. As of 2026-11-29 the API rejects it: the key is not scoped to a workspace. Until a workspace-scoped key replaces it the concierge answers every message with its "please call" line. No real conversation has been tested yet.
+- The key is read from the function secret `ANTHROPIC-KEY` (falling back to `ANTHROPIC_KEY`, then `ANTHROPIC_API_KEY`). As of 2026-11-29 no such secret is visible to the functions, so the concierge answers every message with its "please call" line. The first key tried was rejected for not being scoped to a workspace. No real conversation has been tested yet.
 - Not built: the other five agents.
 
 ## Valuation page and SpecScan
