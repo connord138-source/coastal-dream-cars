@@ -799,3 +799,5 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 .appt-note { margin: 0; padding-left: 1rem; border-left: 2px solid var(--line-strong); color: #c9d1dc; }
 .appt .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .appt code { font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; user-select: all; }
+
+.steps-list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; color: #c9d1dc; }

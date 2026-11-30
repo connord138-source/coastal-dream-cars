@@ -237,6 +237,7 @@ async function callFn(name, body) {
 }
 export const appointment = (action, payload = {}) => callFn('appointments', { action, ...payload })
 export const googleConnection = (action) => callFn('google', { action })
+export const stripeConnection = (action, payload = {}) => callFn('stripe', { action, ...payload })
 export async function listAppointments() {
   const { data, error } = await supabase.from('appointment_requests').select('*').order('created_at', { ascending: false }).limit(200)
   if (error) throw error

@@ -4,6 +4,7 @@ import sign from '../assets/logo-sign.webp'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import { AdminAppointments, GoogleCard } from './Appointments'
+import Payments from './admin/Payments'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -685,6 +686,7 @@ export default function Staff() {
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
             <NavLink className={item} to="/admin/feeds">Feeds</NavLink>
+            <NavLink className={item} to="/admin/payments">Payments</NavLink>
             <NavLink className={item} to="/admin/leads">Website messages</NavLink>
             <span className="hud">You</span>
             <NavLink className={item} to="/admin/account">Account</NavLink>
@@ -707,6 +709,7 @@ export default function Staff() {
             <Route path="inventory/new" element={<Editor />} />
             <Route path="inventory/:id/edit" element={<Editor />} />
             <Route path="feeds" element={<Feeds />} />
+            <Route path="payments" element={crm(<Payments />)} />
             <Route path="leads" element={<Inquiries />} />
             <Route path="account" element={<Account email={session.email} />} />
             <Route path="*" element={<Navigate to="/admin/crm/today" replace />} />
