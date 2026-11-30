@@ -7,6 +7,7 @@ import { AdminAppointments, GoogleCard } from './Appointments'
 import Payments from './admin/Payments'
 import { AdminDeposits } from './Deposits'
 import { AdminCreditApps } from './Credit'
+import { AdminDetailing } from './Detailing'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -686,6 +687,7 @@ export default function Staff() {
             <NavLink className={item} to="/admin/appointments">Appointments</NavLink>
             <NavLink className={item} to="/admin/deposits">Deposits and offers</NavLink>
             <NavLink className={item} to="/admin/credit-apps">Credit applications</NavLink>
+            <NavLink className={item} to="/admin/detailing">Detailing</NavLink>
             <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
@@ -707,6 +709,7 @@ export default function Staff() {
             <Route path="crm/customers" element={crm(<Customers />)} />
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="detailing" element={crm(<AdminDetailing />)} />
             <Route path="credit-apps" element={crm(<AdminCreditApps />)} />
             <Route path="deposits" element={crm(<AdminDeposits />)} />
             <Route path="appointments" element={crm(<AdminAppointments />)} />

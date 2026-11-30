@@ -9,7 +9,7 @@ const NAV = [
   ['/inventory', 'Inventory'],
   ['/sell-your-car', 'Value your car'],
   ['/#financing', 'Financing'],
-  ['/#detailing', 'Detailing'],
+  ['/detailing', 'Detailing'],
   ['/#visit', 'Visit'],
 ]
 
@@ -131,7 +131,7 @@ export function Footer() {
             <li><TLink to="/about">About</TLink></li>
             <li><TLink to="/contact">Contact</TLink></li>
             <li><TLink to="/credit-application">Credit application</TLink></li>
-            <li><TLink to="/#detailing">Detailing</TLink></li>
+            <li><TLink to="/detailing">Detailing</TLink></li>
           </ul>
           <ul>
             <li><a href={`tel:${SITE.tel}`}>{SITE.phone}</a></li>

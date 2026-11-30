@@ -11,6 +11,7 @@ import { About, Contact, PreviouslySold } from './pages/Simple'
 import { AppointmentPick } from './pages/Appointments'
 import { DepositPage } from './pages/Deposits'
 import { CreditApplication } from './pages/Credit'
+import { DetailingBooking, DetailingPage } from './pages/Detailing'
 
 // Staff tools are loaded only when someone opens /admin.
 const Staff = lazy(() => import('./pages/Staff'))
@@ -52,6 +53,9 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/appointment/:token/pick" element={<AppointmentPick />} />
+          <Route path="/detailing" element={<DetailingPage />} />
+          <Route path="/detailing/booking/:token" element={<DetailingBooking />} />
+          <Route path="/detailing/cancel/:token" element={<DetailingBooking />} />
           <Route path="/credit-application" element={<CreditApplication />} />
           <Route path="/deposit/:token" element={<DepositPage />} />
           <Route path="/admin/*" element={<Staff />} />

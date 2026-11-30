@@ -255,6 +255,25 @@ export async function listAppointments() {
   return data
 }
 
+/* ---------- detailing ---------- */
+
+export const detailing = (action, payload = {}) => callFn('detailing', { action, ...payload })
+export async function listDetailing() {
+  const { data, error } = await supabase.from('detailing_bookings').select('*').order('service_start', { ascending: true }).limit(400)
+  if (error) throw error
+  return data
+}
+export async function listDetailingEstimates() {
+  const { data, error } = await supabase.from('detailing_estimates').select('*').order('created_at', { ascending: false }).limit(200)
+  if (error) throw error
+  return data
+}
+export async function updateDetailingEstimate(id, patch) {
+  const { data, error } = await supabase.from('detailing_estimates').update(patch).eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
 /* ---------- credit applications ---------- */
 
 // Never '*': the sealed column is not readable, and asking for it fails the whole query.

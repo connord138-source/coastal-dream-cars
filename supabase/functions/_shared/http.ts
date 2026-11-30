@@ -26,7 +26,7 @@ export const siteOf = (req: Request) => {
 }
 
 /** Ask the `google` function to send mail or touch the calendar. Never throws; a failure reads as "not sent". */
-export async function google(action: 'mail' | 'add_event' | 'remove_event', payload: Record<string, unknown>) {
+export async function google(action: 'mail' | 'add_event' | 'remove_event' | 'busy', payload: Record<string, unknown>) {
   try {
     const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/google`, {
       method: 'POST',

@@ -7,9 +7,10 @@
 // service key (see google() in _shared/http.ts):
 //   POST {action:'mail', to, subject, message}   -> {sent}
 //   POST {action:'add_event', ...}               -> {event} or {event:null}
-//   POST {action:'remove_event', id}
+//   POST {action:'remove_event', id, calendarId?}
+//   POST {action:'busy', calendarId?, timeMin, timeMax} -> {busy: [{start,end}]} or {busy:null} if unreadable
 import { admin, cors, isStaff, json, siteOf } from '../_shared/http.ts'
-import { addEvent, authUrl, configured, connect, layout, mail, removeEvent, status } from './google.ts'
+import { addEvent, authUrl, busyTimes, configured, connect, layout, mail, removeEvent, status } from './google.ts'
 
 const REDIRECT = `${Deno.env.get('SUPABASE_URL')}/functions/v1/google`
 
@@ -40,7 +41,8 @@ Deno.serve(async (req) => {
   if (req.headers.get('Authorization') === `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) {
     if (body.action === 'mail') return json({ sent: await mail(db, body.to, body.subject, layout(body.message)) })
     if (body.action === 'add_event') return json({ event: await addEvent(db, body) })
-    if (body.action === 'remove_event') { await removeEvent(db, body.id); return json({ ok: true }) }
+    if (body.action === 'remove_event') { await removeEvent(db, body.id, body.calendarId); return json({ ok: true }) }
+    if (body.action === 'busy') return json({ busy: await busyTimes(db, body) })
     return json({ error: 'unknown_action' }, 400)
   }
 
