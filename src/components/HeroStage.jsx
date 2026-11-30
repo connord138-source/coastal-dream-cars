@@ -107,7 +107,7 @@ export default function HeroStage({ photos, at, label, onFail }) {
     const s = { cur: null, next: null, since: 0, fadeFrom: 0, mouse: [0, 0], aim: [0, 0], visible: true, frame: 0 }
 
     const size = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr)
       if (el.width !== w || el.height !== h) { el.width = w; el.height = h; gl.viewport(0, 0, w, h) }
     }

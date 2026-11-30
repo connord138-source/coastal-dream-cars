@@ -130,7 +130,7 @@ export function Footer() {
             <li><TLink to="/previously-sold">Previously sold</TLink></li>
             <li><TLink to="/about">About</TLink></li>
             <li><TLink to="/contact">Contact</TLink></li>
-            <li><TLink to="/#financing">Financing</TLink></li>
+            <li><TLink to="/credit-application">Credit application</TLink></li>
             <li><TLink to="/#detailing">Detailing</TLink></li>
           </ul>
           <ul>

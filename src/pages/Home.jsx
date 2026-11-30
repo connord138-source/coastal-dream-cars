@@ -6,7 +6,7 @@ import Showroom from '../components/Showroom'
 import Switcher from '../components/Switcher'
 import Walkthrough from '../components/Walk3D'
 import { Arrow, reducedMotion, Reveal, TLink } from '../lib/motion'
-import { money, title } from '../lib/store'
+import { money, title, bannerPhoto, sharpUrl } from '../lib/store'
 import { useVehicles } from '../lib/useVehicles'
 
 const HOLD = 7000 // ms each car stays on the hero
@@ -18,7 +18,7 @@ function Hero({ cars }) {
   const [away, setAway] = useState(false)
   const n = cars.length
   const car = scanned ?? cars[at % Math.max(n, 1)]
-  const photos = useMemo(() => cars.map((v) => v.photos?.[0]?.url ?? v.photos?.[0]).filter((u) => typeof u === 'string' && !u.startsWith('local:')), [cars])
+  const photos = useMemo(() => cars.map((v) => sharpUrl(bannerPhoto(v) ?? v.photos?.[0])).filter((u) => typeof u === 'string' && !u.startsWith('local:')), [cars])
   const stage = gl && !scanned && photos.length === n && n > 0
 
   // The slideshow rests while the tab is in the background.
@@ -43,7 +43,7 @@ function Hero({ cars }) {
         ) : (
           cars.map((v, i) => (
             <div key={v.id} className={`hero-slide ${i === at ? 'on' : ''}`}>
-              <Photo photo={v.photos?.[0]} alt={i === at ? title(v) : ''} loading={i === 0 ? 'eager' : 'lazy'} />
+              <Photo photo={bannerPhoto(v) ?? v.photos?.[0]} sizes="100vw" alt={i === at ? title(v) : ''} loading={i === 0 ? 'eager' : 'lazy'} />
             </div>
           ))
         )}
@@ -95,7 +95,13 @@ export default function Home() {
   const forSale = vehicles.filter((v) => v.status !== 'sold')
   const any3d = forSale.some((v) => v.scan?.splat)
   const featured = forSale.filter((v) => v.featured)
-  const heroCars = useMemo(() => (featured.length ? featured : forSale).slice(0, 5), [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The banner is as wide as the screen, so it only takes cars with a photo sharp enough to fill it.
+  // Staff choose the cars with "Feature on the home page"; a featured car with only small photos is
+  // left out instead of shown soft. With nothing featured, the sharpest of the lot stand in.
+  const heroCars = useMemo(() => {
+    const sharp = featured.filter(bannerPhoto)
+    return (sharp.length ? sharp : forSale.filter(bannerPhoto).length ? forSale.filter(bannerPhoto) : forSale).slice(0, 5)
+  }, [vehicles]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.title = 'Coastal Dream Cars | Wilmington, NC' }, [])
 
   return (

@@ -96,7 +96,7 @@ function Inquiry({ v }) {
 }
 
 /** Monthly payment on a simple loan. An estimate for the shopper, not a quote. */
-function Payment({ price }) {
+function Payment({ price, name }) {
   const [down, setDown] = useState(Math.round(price * 0.1))
   const [rate, setRate] = useState(6.9)
   const [term, setTerm] = useState(60)
@@ -118,6 +118,7 @@ function Payment({ price }) {
         <p className="payment-out" aria-live="polite"><span className="hud">Estimated monthly</span><strong>{money(Math.round(monthly))}</strong></p>
       </div>
       <p className="small quiet">An estimate on the listed price, before tax, tag and fees. The rate is yours to change; real terms depend on credit approval.</p>
+      <div><TLink className="link" to={`/credit-application?vehicle=${encodeURIComponent(name)}`}>Apply for financing <Arrow /></TLink></div>
     </Reveal>
   )
 }
@@ -244,7 +245,7 @@ export default function Vehicle() {
                   <ul className="features">{v.features.map((f) => <li key={f}>{f}</li>)}</ul>
                 </Reveal>
               )}
-              {v.price > 0 && v.status !== 'sold' && <Payment price={v.price} key={v.id} />}
+              {v.price > 0 && v.status !== 'sold' && <Payment price={v.price} name={title(v)} key={v.id} />}
             </div>
             <aside ref={ask}>
               <div className="panel sticky">

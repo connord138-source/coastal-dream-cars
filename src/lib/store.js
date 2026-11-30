@@ -255,6 +255,44 @@ export async function listAppointments() {
   return data
 }
 
+/* ---------- credit applications ---------- */
+
+// Never '*': the sealed column is not readable, and asking for it fails the whole query.
+const CREDIT_COLUMNS = 'id, legacy_id, status, first_name, last_name, email, phone, vehicle_of_interest, has_co_applicant, details, ssn_last4, dl_photos, staff_notes, created_at'
+export const submitCredit = (body) => callFn('credit', body)
+/** Licence photos go to a private bucket: applicants can add a file but nobody outside staff can read one. */
+export async function uploadCreditDoc(folder, file) {
+  const path = `${folder}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-60)}`
+  const { error } = await supabase.storage.from('credit-docs').upload(path, file, { upsert: false })
+  if (error) throw error
+  return path
+}
+export async function listCreditApps() {
+  const { data, error } = await supabase.from('credit_applications').select(CREDIT_COLUMNS).order('created_at', { ascending: false }).limit(300)
+  if (error) throw error
+  return data
+}
+export async function updateCreditApp(id, patch) {
+  const { data, error } = await supabase.from('credit_applications').update(patch).eq('id', id).select(CREDIT_COLUMNS).single()
+  if (error) throw error
+  return data
+}
+/** Decrypts the sealed fields for a signed-in staff member. The database records each call. */
+export async function revealCredit(id) {
+  const { data, error } = await supabase.rpc('reveal_credit_application', { p_id: id })
+  if (error) throw new Error('The sealed details could not be opened.')
+  return data
+}
+export async function creditViews(id) {
+  const { data } = await supabase.from('credit_application_views').select('viewed_by_email, viewed_at').eq('application_id', id).order('viewed_at', { ascending: false })
+  return data ?? []
+}
+export async function creditDocUrl(path) {
+  const { data, error } = await supabase.storage.from('credit-docs').createSignedUrl(path, 300)
+  if (error) throw new Error('That file could not be opened.')
+  return data.signedUrl
+}
+
 export async function latestBriefing() {
   const { data, error } = await supabase.from('briefings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
@@ -314,6 +352,15 @@ export async function signOut() {
 export function resetDemo() {
   try { localStorage.removeItem(LS) } catch { /* ignore */ }
 }
+
+/** The sharpest copy of a photo that exists: the high-resolution one where there is one. */
+export const sharpUrl = (p) => (typeof p === 'string' ? p : p?.large || p?.url)
+/**
+ * The photo of a car that can fill the home banner: landscape, from an original at least 1400
+ * pixels wide. Null when the car has none, so it stays off the banner instead of showing soft.
+ * (The banner is about 1900 pixels wide on a desktop; the 782 pixel portrait that prompted this was unusable.)
+ */
+export const bannerPhoto = (v) => (v.photos ?? []).find((p) => p?.large && (p.lw ?? 0) >= 1400 && p.w > p.h) ?? null
 
 export const money = (n) =>
   n == null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
