@@ -1,7 +1,7 @@
 export const SITE = {
-  // Flip to true once reservations and offers have been run end to end. Until then the Reserve
-  // tab only shows to staff who switched on test mode on the Payments page.
-  depositsLive: false,
+  // Reservations and offers are open to shoppers (run end to end in Stripe test mode 2026-11-30).
+  // Set to false to hide the Reserve tab from everyone but staff in test mode.
+  depositsLive: true,
   name: 'Coastal Dream Cars',
   phone: '(910) 225-4032',
   tel: '+19102254032',
