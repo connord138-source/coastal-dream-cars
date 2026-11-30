@@ -809,3 +809,19 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 .offer-form { width: min(100%, 26rem); }
 .offer-form .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .history { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; font-size: 0.875rem; color: #c9d1dc; }
+
+/* Credit application */
+.credit { max-width: 60rem; }
+.credit-head { display: grid; gap: 1rem; margin-bottom: 2rem; max-width: 44rem; }
+.credit-form { display: grid; gap: 1.25rem; }
+.credit-form .panel h2, .appts .sub .hud { margin: 0; }
+.sub { display: grid; gap: 0.9rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.sub .hud { display: flex; gap: 1rem; align-items: center; }
+.ticks { display: flex; gap: 1.25rem; min-height: 2.9rem; align-items: center; }
+.files { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; font-size: 0.9rem; }
+.files li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.8rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.files span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sealed { display: grid; gap: 0.9rem; padding: 1rem 1.1rem; border: 1px solid rgba(217, 164, 65, 0.35); border-radius: var(--r-sm); background: rgba(217, 164, 65, 0.06); }
+.sealed dd { font-family: var(--mono); }
+.credit-facts { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.appt header select { min-height: 2.4rem; }

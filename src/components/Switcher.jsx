@@ -16,7 +16,7 @@ const SERVICES = [
     line: 'Lenders who understand exotic and high-value cars.',
     text: 'Apply before you visit so the paperwork is done when you arrive.',
     points: ['Exotic and high-value lenders', 'Approval before you visit'],
-    cta: 'Call to get pre-approved', href: `tel:${SITE.tel}`,
+    cta: 'Apply for financing', to: '/credit-application',
   },
   {
     id: 'detailing', name: 'Fast Finish Detailing',
