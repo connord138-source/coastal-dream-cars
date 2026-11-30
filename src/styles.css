@@ -856,3 +856,19 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 @keyframes offer-in { from { opacity: 0; transform: translateY(1.5rem); } }
 @media (prefers-reduced-motion: reduce) { .offer { animation: none; } }
 @media (max-width: 560px) { body:has(.offer) .chat-launch { display: none; } }
+
+/* CRM tools */
+.email-box { margin-top: 1rem; max-width: 44rem; }
+.dupe { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
+.dupe p { margin: 0.2rem 0 0; }
+.report-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.report-top div { padding: 1.1rem 1.2rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.report-top dd { margin: 0.5rem 0 0; font-family: var(--mono); font-size: 1.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.25rem; }
+.report h2 { font-size: 1.1rem; margin: 0 0 1rem; }
+.report dl { margin: 0; display: grid; gap: 0.55rem; }
+.report dl div { display: grid; grid-template-columns: minmax(0, 11rem) 1fr; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+.report dt { color: #c9d1dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report dd { margin: 0; display: flex; align-items: center; gap: 0.6rem; }
+.report dd span { height: 0.5rem; min-width: 2px; border-radius: 999px; background: var(--neon); }
+.report dd b { font-family: var(--mono); font-weight: 400; font-variant-numeric: tabular-nums; }

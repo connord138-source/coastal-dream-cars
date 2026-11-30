@@ -96,7 +96,16 @@ Connor exported the Base44 project on 2026-11-29 (`cdc-website-8b7307c9.zip`, no
   - `supabase/functions/_shared/stripe.ts` holds the Stripe helper; `deposits` still has its own copy.
   - Tested in Stripe test mode against the live database: open times, booking, payment, calendar write, the slot disappearing for the next customer, customer cancel with refund and calendar clean-up, mobile refused at 503 miles and accepted at 6, double booking refused. Not tested: a late cancellation, staff keep or refund, a job spanning two days booked for real, the estimate form end to end.
   - Left out on purpose: the old page's customer reviews and "why choose us" claims (not verified), estimate photo uploads, and the before and after portfolio (empty on the old site).
-- Still to build, in order: the rest of the CRM (email from a customer's page, email templates, duplicates and merge, DealerCenter import, reports, appraisal analytics); lead popup; Instagram feed; sitemap and robots; link previews for shared cars; concierge reading CARFAX and taking offers.
+- Done (2026-11-30): more of the CRM, in `src/pages/admin/CrmTools.jsx`.
+  - Email from a customer's page (Email tab) and from a front desk draft ("Edit and send"). The `crm-mail` function sends from team@ through the Google connection, refuses customers marked do not email, and logs an "Outgoing Email" activity. A person always presses Send; no agent sends.
+  - Email templates at `/admin/crm/email-templates`, with `{{first_name}}` and `{{vehicle}}`.
+  - Duplicates at `/admin/crm/duplicates`: customers sharing an email or phone, merged by `merge_customers()` (migration 0014). The import left no duplicates.
+  - Reports at `/admin/crm/reports`: leads, open, sold, close rate and breakdowns by source, status, type, month and car, worked out in the browser from the opportunities list.
+  - `inquiry_to_crm()` (migration 0013) now gives leads from the popup, credit applications, detailing, appointments, reservations and offers their own source.
+  - Tested in a browser against the live database: template create, fill and delete, a real email to team@ with its log entry, a merge of two throwaway records, the reports page.
+- Done (2026-11-30): the lead offer (`src/components/LeadOffer.jsx`). The old site's "$295 off your purchase" popup, which produced about a third of its leads, is back as a corner card: once per browser, after 12 seconds, on the inventory and on the home page once the banner has scrolled away. It was a full-screen popup at 8 seconds on the old site; Connor has not been asked whether he prefers that. The old site also suppressed it by visitor IP; this one remembers by browser only.
+- Done (2026-11-30): `public/robots.txt`, and a sitemap served by the `feeds` function (`?type=sitemap`) listing the public pages and every listed car. The feeds now send each photo's sharpest copy.
+- Still to build, in order: DealerCenter import; appraisal analytics; Instagram feed on the home page; link previews for shared cars; concierge reading CARFAX and taking offers; a banner photo picker in the admin; high-resolution copies for photos uploaded through the admin.
 - Decided by Connor: everything is rebuilt; Social Security numbers move across; the concierge runs on a Claude Opus agent that reports to the dashboard; an agent team supports the back office. No agent may be given Social Security numbers or the power to move money without staff approval.
 
 ## Agents

@@ -97,3 +97,21 @@ export async function finishTask(task, status, who) {
 
 export const saveCustomerVehicle = async (v) => ok(await supabase.from('customer_vehicles').insert(v).select().single())
 export const removeCustomerVehicle = async (id) => ok(await supabase.from('customer_vehicles').delete().eq('id', id))
+
+/* ---------- email, templates, duplicates ---------- */
+
+/** Send one email to a customer from team@. The `crm-mail` function sends it and logs it. */
+export async function sendCustomerEmail(payload) {
+  const { data, error } = await supabase.functions.invoke('crm-mail', { body: payload })
+  if (error) {
+    const said = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(said ?? 'The email did not send.')
+  }
+  return data
+}
+export const listTemplates = async () => ok(await supabase.from('email_templates').select('*').order('name'))
+export const saveTemplate = async ({ id, name, subject, body }) =>
+  ok(id ? await supabase.from('email_templates').update({ name, subject, body }).eq('id', id).select().single() : await supabase.from('email_templates').insert({ name, subject, body }).select().single())
+export const removeTemplate = async (id) => ok(await supabase.from('email_templates').delete().eq('id', id))
+/** Fold `dropId` into `keepId`. Leads, activity, tasks and vehicles move across; the duplicate is removed. */
+export const mergeCustomers = async (keepId, dropId) => ok(await supabase.rpc('merge_customers', { p_keep: keepId, p_drop: dropId }))

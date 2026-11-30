@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Arrow, Reveal, TLink } from '../lib/motion'
-import { SITE } from '../lib/site'
 
 const SERVICES = [
   {

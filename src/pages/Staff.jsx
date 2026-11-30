@@ -8,6 +8,7 @@ import Payments from './admin/Payments'
 import { AdminDeposits } from './Deposits'
 import { AdminCreditApps } from './Credit'
 import { AdminDetailing } from './Detailing'
+import { Duplicates, EmailTemplates, Reports } from './admin/CrmTools'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -684,6 +685,9 @@ export default function Staff() {
             <NavLink className={item} to="/admin/crm/pipeline">Pipeline</NavLink>
             <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
             <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
+            <NavLink className={item} to="/admin/crm/reports">Reports</NavLink>
+            <NavLink className={item} to="/admin/crm/email-templates">Email templates</NavLink>
+            <NavLink className={item} to="/admin/crm/duplicates">Duplicates</NavLink>
             <NavLink className={item} to="/admin/appointments">Appointments</NavLink>
             <NavLink className={item} to="/admin/deposits">Deposits and offers</NavLink>
             <NavLink className={item} to="/admin/credit-apps">Credit applications</NavLink>
@@ -709,6 +713,9 @@ export default function Staff() {
             <Route path="crm/customers" element={crm(<Customers />)} />
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="crm/reports" element={crm(<Reports />)} />
+            <Route path="crm/email-templates" element={crm(<EmailTemplates />)} />
+            <Route path="crm/duplicates" element={crm(<Duplicates />)} />
             <Route path="detailing" element={crm(<AdminDetailing />)} />
             <Route path="credit-apps" element={crm(<AdminCreditApps />)} />
             <Route path="deposits" element={crm(<AdminDeposits />)} />
