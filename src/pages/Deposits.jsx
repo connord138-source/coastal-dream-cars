@@ -102,7 +102,7 @@ export function DepositPage() {
             {s === 'refunded' && (<><h1>Your deposit has been refunded.</h1><p>It can take a few days to show on your statement. {call}</p></>)}
             {s === 'completed' && (<><h1>Congratulations, {first}.</h1><p>The sale is complete.</p></>)}
 
-            {s === 'awaiting_payment' && (<><h1>We have not received the deposit yet.</h1><p>If you just paid, give it a moment and check again. Nothing is held until the payment completes.</p><div><button className="btn ghost" disabled={busy} onClick={() => run('status')}>Check again</button></div></>)}
+            {(s === 'awaiting_payment' || s === 'confirming') && (<><h1>We have not received the deposit yet.</h1><p>If you just paid, give it a moment and check again. Nothing is held until the payment completes.</p><div><button className="btn ghost" disabled={busy} onClick={() => run('status')}>Check again</button></div></>)}
             {s === 'awaiting_auth' && (<><h1>The card hold was not completed.</h1><p>Go back to the car and start again when you are ready. Nothing has been charged.</p></>)}
 
             {s === 'active' && (
@@ -142,7 +142,7 @@ export function DepositPage() {
 /* ---------- staff ---------- */
 
 const LABEL = {
-  awaiting_payment: 'Checkout open', awaiting_auth: 'Card hold open', active: 'Entering an offer', sent_to_team: 'Offer to follow up',
+  awaiting_payment: 'Checkout open', confirming: 'Confirming payment', awaiting_auth: 'Card hold open', active: 'Entering an offer', sent_to_team: 'Offer to follow up',
   eligible: 'In range, deposit not paid', paid: 'Deposit paid, car held', paid_conflict: 'Paid, car was taken: refund', refunded: 'Refunded',
   completed: 'Sold', ended: 'Ended', expired: 'Expired',
 }

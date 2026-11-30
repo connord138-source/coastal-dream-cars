@@ -41,6 +41,7 @@ async function stripe(db: any, test: boolean, method: string, path: string, para
 function checkout(db: any, d: any, site: string, dollars: number, label: string, hold: boolean, backTo: string) {
   return stripe(db, d.test, 'POST', 'checkout/sessions', {
     mode: 'payment',
+    'payment_method_types[0]': 'card',   // cards only: a hold cannot be placed on pay-later or bank methods
     'line_items[0][quantity]': 1,
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][unit_amount]': dollars * 100,
@@ -98,6 +99,14 @@ async function dropHold(db: any, d: any) {
 
 /** A $500 deposit has been paid: try to take the car, and tell the team either way. */
 async function paid(db: any, d: any, intent: string, site: string) {
+  // Two requests can see the same paid checkout at once (the shopper's return page and the timer).
+  // Only the one that moves the record to `confirming` may act on it; the other waits and reads the result.
+  const { data: mine } = await db.from('deposits').update({ status: 'confirming' }).eq('id', d.id).in('status', ['awaiting_payment', 'eligible']).select().maybeSingle()
+  if (!mine) {
+    await new Promise((r) => setTimeout(r, 2500))
+    return (await db.from('deposits').select('*').eq('id', d.id).single()).data
+  }
+  d = mine
   const { data: won } = await db.rpc('claim_vehicle', { p_vehicle: d.vehicle_id, p_reason: d.kind, p_ref: d.id })
   const until = new Date(Date.now() + 48 * 3600_000).toISOString()
   const next = await save(db, d, {
@@ -161,11 +170,13 @@ Deno.serve(async (req) => {
   if (b.action === 'reconcile') {
     const { data: cron } = await db.from('integrations').select('data').eq('name', 'cron').maybeSingle()
     if (!cron?.data?.key || req.headers.get('x-cron-key') !== cron.data.key) return json({ error: 'forbidden' }, 403)
-    const { data: open } = await db.from('deposits').select('*').in('status', ['awaiting_auth', 'awaiting_payment', 'active', 'eligible', 'paid'])
+    const { data: open } = await db.from('deposits').select('*').in('status', ['awaiting_auth', 'awaiting_payment', 'active', 'eligible', 'paid', 'confirming'])
     const done = { synced: 0, expired: 0, refunded: 0 }
     const now = Date.now()
     for (let d of open ?? []) {
       const before = d.status
+      // A payment whose confirmation was cut short is picked up again; claiming a car twice for the same deposit is harmless.
+      if (d.status === 'confirming' && new Date(d.updated_at).getTime() < now - 120_000) d = await save(db, d, { status: d.kind === 'offer' ? 'eligible' : 'awaiting_payment', audit: log(d, 'retry_confirm', 'Picking up a payment that was not finished') })
       d = await sync(db, d, 'https://coastaldreamcars.com')
       if (d.status !== before) done.synced++
       // An offer session lasts 30 minutes; after that the card hold goes back.
