@@ -66,3 +66,6 @@ select cron.schedule('deposits-reconcile', '*/5 * * * *', $$
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-key', (select data->>'key' from public.integrations where name = 'cron')),
     body := '{"action":"reconcile"}'::jsonb)
 $$);
+
+-- A test deposit runs on the Stripe test key (staff only), for trying the flow with test cards.
+alter table public.deposits add column test boolean not null default false;

@@ -7,7 +7,7 @@ import Tile from '../components/Tile'
 import Walkthrough from '../components/Walk3D'
 import { Arrow, glideTo, Reveal, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
-import { miles, money, sendInquiry, title } from '../lib/store'
+import { miles, money, sendInquiry, testMode, title } from '../lib/store'
 import { useVehicle, useVehicles } from '../lib/useVehicles'
 import { VisitForm } from './Appointments'
 import { ReserveForm } from './Deposits'
@@ -182,6 +182,7 @@ export default function Vehicle() {
     ['VIN', v.vin], ['Stock number', v.stock],
   ].filter(([, val]) => val)
   const others = vehicles.filter((o) => o.id !== v.id && o.status !== 'sold')
+  const canReserve = v.status === 'available' && (SITE.depositsLive || testMode.on())
   const state = v.status === 'sold' ? 'Sold' : v.status === 'pending' ? 'Sale pending' : null
 
   return (
@@ -250,16 +251,16 @@ export default function Vehicle() {
                 <div className="seg" role="tablist">
                   <button role="tab" aria-selected={side === 'ask'} onClick={() => setSide('ask')}>Ask</button>
                   <button role="tab" aria-selected={side === 'visit'} onClick={() => setSide('visit')}>Visit</button>
-                  {v.status === 'available' && <button role="tab" aria-selected={side === 'reserve'} onClick={() => setSide('reserve')}>Reserve</button>}
+                  {canReserve && <button role="tab" aria-selected={side === 'reserve'} onClick={() => setSide('reserve')}>Reserve</button>}
                 </div>
-                {side === 'reserve' && v.status === 'available' && <ReserveForm v={v} key={v.id} />}
+                {side === 'reserve' && canReserve && <ReserveForm v={v} key={v.id} />}
                 {side === 'visit' && (
                   <>
                     <p className="small quiet">Pick a time to see the {v.make} {v.model} at the showroom.</p>
                     <VisitForm v={v} key={v.id} />
                   </>
                 )}
-                {(side === 'ask' || (side === 'reserve' && v.status !== 'available')) && (
+                {(side === 'ask' || (side === 'reserve' && !canReserve)) && (
                   <>
                     <p className="small quiet">
                       Call <a href={`tel:${SITE.tel}`}>{SITE.phone}</a> or send a note. We can ship anywhere in the country.
@@ -291,7 +292,7 @@ export default function Vehicle() {
           <span>{money(v.price)}</span>
         </div>
         <a className="btn ghost sm" href={`tel:${SITE.tel}`}>Call</a>
-        <button className="btn sm" onClick={() => { if (v.status === 'available') setSide('reserve'); glideTo(ask.current) }}>{v.status === 'available' ? 'Reserve or ask' : 'Ask about this car'}</button>
+        <button className="btn sm" onClick={() => { if (canReserve) setSide('reserve'); glideTo(ask.current) }}>{canReserve ? 'Reserve or ask' : 'Ask about this car'}</button>
       </div>
       <Footer />
     </>

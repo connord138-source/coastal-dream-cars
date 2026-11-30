@@ -8,6 +8,9 @@
 //   is asked for the $500 deposit; the car goes pending when that is paid.
 // One SQL statement (claim_vehicle) decides who gets a car, so two payments cannot both win it.
 //
+// A record marked `test` runs on the Stripe test key (staff only), so the whole flow can be
+// tried with Stripe's test cards. It still holds the car it is made on.
+//
 // Public: reserve, offer_open, offer_start, status, offer_submit, offer_deposit, offer_end.
 // Staff: refund, complete, note. Database timer: reconcile.
 import { admin, cors, isStaff, json, mail, siteOf } from '../_shared/http.ts'
@@ -20,10 +23,10 @@ const clean = (s: unknown, max: number) => String(s ?? '').trim().slice(0, max)
 
 /* ---------- Stripe, over plain HTTPS ---------- */
 
-async function stripe(db: any, method: string, path: string, params?: Record<string, string | number>, idem?: string) {
-  const { data } = await db.from('integrations').select('data').eq('name', 'stripe').maybeSingle()
+async function stripe(db: any, test: boolean, method: string, path: string, params?: Record<string, string | number>, idem?: string) {
+  const { data } = await db.from('integrations').select('data').eq('name', test ? 'stripe_test' : 'stripe').maybeSingle()
   const key = data?.data?.key
-  if (!key) throw new Error('not_connected')
+  if (!key) throw new Error(test ? 'no_test_key' : 'not_connected')
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method,
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded', ...(idem ? { 'Idempotency-Key': idem } : {}) },
@@ -36,7 +39,7 @@ async function stripe(db: any, method: string, path: string, params?: Record<str
 
 /** A Stripe-hosted card page. `hold` authorises the amount without charging it. */
 function checkout(db: any, d: any, site: string, dollars: number, label: string, hold: boolean, backTo: string) {
-  return stripe(db, 'POST', 'checkout/sessions', {
+  return stripe(db, d.test, 'POST', 'checkout/sessions', {
     mode: 'payment',
     'line_items[0][quantity]': 1,
     'line_items[0][price_data][currency]': 'usd',
@@ -65,7 +68,7 @@ const rows = (d: any, extra: [string, unknown][] = []): [string, unknown][] =>
 
 /** What the shopper's page may know. Never the floor. */
 const view = (d: any) => ({
-  kind: d.kind, status: d.status, vehicle_name: d.vehicle_name, customer_name: d.customer_name,
+  kind: d.kind, test: d.test, status: d.status, vehicle_name: d.vehicle_name, customer_name: d.customer_name,
   offer_amount: d.offer_amount, session_expires_at: d.session_expires_at, pending_until: d.pending_until,
 })
 
@@ -88,8 +91,8 @@ const token = () => (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ''
 async function dropHold(db: any, d: any) {
   if (!d.auth_intent_id) return
   try {
-    const pi = await stripe(db, 'GET', `payment_intents/${d.auth_intent_id}`)
-    if (pi.status === 'requires_capture') await stripe(db, 'POST', `payment_intents/${d.auth_intent_id}/cancel`)
+    const pi = await stripe(db, d.test, 'GET', `payment_intents/${d.auth_intent_id}`)
+    if (pi.status === 'requires_capture') await stripe(db, d.test, 'POST', `payment_intents/${d.auth_intent_id}/cancel`)
   } catch (e) { console.error('drop hold', d.id, (e as Error).message) }
 }
 
@@ -126,12 +129,12 @@ async function paid(db: any, d: any, intent: string, site: string) {
 async function sync(db: any, d: any, site: string) {
   try {
     if (d.status === 'awaiting_auth' && d.auth_session_id) {
-      const s = await stripe(db, 'GET', `checkout/sessions/${d.auth_session_id}`)
+      const s = await stripe(db, d.test, 'GET', `checkout/sessions/${d.auth_session_id}`)
       if (s.status === 'complete') return await save(db, d, { status: 'active', auth_intent_id: s.payment_intent, session_expires_at: new Date(Date.now() + SESSION_MIN * 60_000).toISOString(), audit: log(d, 'card_hold_placed', `${usd(HOLD)} authorised, not charged`) })
       if (s.status === 'expired') return await save(db, d, { status: 'expired', audit: log(d, 'expired', 'Card page was never completed') })
     }
     if ((d.status === 'awaiting_payment' || d.status === 'eligible') && d.deposit_session_id) {
-      const s = await stripe(db, 'GET', `checkout/sessions/${d.deposit_session_id}`)
+      const s = await stripe(db, d.test, 'GET', `checkout/sessions/${d.deposit_session_id}`)
       if (s.status === 'complete' && s.payment_status === 'paid') return await paid(db, d, s.payment_intent, site)
       if (s.status === 'expired' && d.status === 'awaiting_payment') return await save(db, d, { status: 'expired', audit: log(d, 'expired', 'Checkout was never completed') })
     }
@@ -141,6 +144,7 @@ async function sync(db: any, d: any, site: string) {
 
 const WORDS: Record<string, string> = {
   not_connected: 'Online deposits are not switched on yet. Call us on (910) 225-4032.',
+  no_test_key: 'No Stripe test key is connected. Add one on the Payments page.',
 }
 const fail = (e: unknown, status = 500) => json({ error: WORDS[(e as Error).message] ?? 'That did not go through. Call us on (910) 225-4032.' }, status)
 
@@ -173,7 +177,7 @@ Deno.serve(async (req) => {
       // An offer deposit holds the car for 48 hours. After that it is refunded and the car relisted, as on the old site.
       if (d.kind === 'offer' && d.status === 'paid' && d.pending_until && new Date(d.pending_until).getTime() < now) {
         try {
-          const r = await stripe(db, 'POST', 'refunds', { payment_intent: d.deposit_intent_id }, `refund_${d.id}`)
+          const r = await stripe(db, d.test, 'POST', 'refunds', { payment_intent: d.deposit_intent_id }, `refund_${d.id}`)
           await db.rpc('release_vehicle', { p_ref: d.id })
           await save(db, d, { status: 'refunded', refund_id: r.id, audit: log(d, 'auto_refund', '48 hour hold ended; deposit refunded and car relisted') })
           await mail(d.email, `Your deposit on the ${d.vehicle_name} has been refunded`, { heading: 'Deposit refunded', paragraphs: [`Hi ${d.customer_name.split(' ')[0]}, the 48 hour hold on the ${d.vehicle_name} has ended and your ${usd(DEPOSIT)} deposit has been refunded in full. Call us if you still want the car.`] })
@@ -197,6 +201,9 @@ Deno.serve(async (req) => {
     const v = await car(db, b.vehicle_id)
     if (!v || v.status !== 'available') return json({ error: 'This car is no longer available.' }, 409)
     const offer = b.action === 'offer_start'
+    // Test mode uses Stripe's test key and test cards. Only signed-in staff can ask for it.
+    const test = b.test === true
+    if (test && !(await isStaff(req))) return json({ error: 'Sign in to the admin to use test mode.' }, 403)
     const floor = offer ? await floorOf(db, v.id) : null
     if (offer && floor === null) return json({ error: 'Offers are not open on this car. Call us instead.' }, 409)
     if (offer && b.consent !== true) return json({ error: 'Agree to the card hold to continue.' }, 400)
@@ -205,7 +212,7 @@ Deno.serve(async (req) => {
     if ((count ?? 0) >= 3) return json({ error: 'We already have your requests on this car. Call us on (910) 225-4032.' }, 429)
     const name = [v.year, v.make, v.model, v.trim].filter(Boolean).join(' ')
     const { data: d, error } = await db.from('deposits').insert({
-      kind: offer ? 'offer' : 'reservation', token: token(), vehicle_id: v.id, vehicle_name: name, ...who, floor,
+      kind: offer ? 'offer' : 'reservation', token: token(), vehicle_id: v.id, vehicle_name: name, ...who, floor, test,
       status: offer ? 'awaiting_auth' : 'awaiting_payment', audit: [{ at: new Date().toISOString(), event: 'started', detail: '' }],
     }).select().single()
     if (error) return fail(error)
@@ -215,7 +222,7 @@ Deno.serve(async (req) => {
         ? await checkout(db, d, site, HOLD, `Card hold to make an offer, ${name}. Not a charge.`, true, back)
         : await checkout(db, d, site, DEPOSIT, `Refundable reservation deposit, ${name}`, false, back)
       await save(db, d, offer ? { auth_session_id: s.id } : { deposit_session_id: s.id })
-      if (!offer) await lead(db, d, `Started a ${usd(DEPOSIT)} reservation deposit on the ${name}.`)
+      if (!offer && !test) await lead(db, d, `Started a ${usd(DEPOSIT)} reservation deposit on the ${name}.`)
       return json({ url: s.url })
     } catch (e) {
       await save(db, d, { status: 'expired', audit: log(d, 'failed', (e as Error).message) })
@@ -255,7 +262,7 @@ Deno.serve(async (req) => {
       await dropHold(db, d)
       const good = amount >= Number(d.floor)
       d = await save(db, d, { offer_amount: amount, status: good ? 'eligible' : 'sent_to_team', audit: log(d, good ? 'offer_in_range' : 'offer_under_floor', `${usd(amount)} offered; card hold released`) })
-      await lead(db, d, `Private offer of ${usd(amount)} on the ${d.vehicle_name}. ${good ? 'In range: asked for the $500 deposit.' : 'Under the floor: told it was sent to the team.'}`)
+      if (!d.test) await lead(db, d, `Private offer of ${usd(amount)} on the ${d.vehicle_name}. ${good ? 'In range: asked for the $500 deposit.' : 'Under the floor: told it was sent to the team.'}`)
       await mail(TEAM, `Offer of ${usd(amount)}: ${d.vehicle_name}`, {
         heading: good ? 'Offer in range' : 'Offer under the floor',
         paragraphs: [good ? 'The customer has been asked for the $500 deposit. The car goes pending when it is paid.' : 'The customer was told the offer was sent to the team. Nothing is held. Follow up if you want to counter.'],
@@ -286,7 +293,7 @@ Deno.serve(async (req) => {
   if (b.action === 'refund') {
     if (!['paid', 'paid_conflict'].includes(d.status) || !d.deposit_intent_id) return json({ error: 'There is no paid deposit to refund on this record.' }, 400)
     try {
-      const r = await stripe(db, 'POST', 'refunds', { payment_intent: d.deposit_intent_id }, `refund_${d.id}`)
+      const r = await stripe(db, d.test, 'POST', 'refunds', { payment_intent: d.deposit_intent_id }, `refund_${d.id}`)
       await db.rpc('release_vehicle', { p_ref: d.id })
       const request = await save(db, d, { status: 'refunded', refund_id: r.id, audit: log(d, 'refunded_by_staff', `${usd(DEPOSIT)} refunded${d.status === 'paid' ? '; car relisted' : ''}`) })
       const emailed = await mail(d.email, `Your deposit on the ${d.vehicle_name} has been refunded`, { heading: 'Deposit refunded', paragraphs: [`Hi ${d.customer_name.split(' ')[0]}, your ${usd(DEPOSIT)} deposit on the ${d.vehicle_name} has been refunded in full. It can take a few days to show on your statement.`] })

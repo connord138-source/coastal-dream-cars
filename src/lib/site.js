@@ -1,4 +1,7 @@
 export const SITE = {
+  // Flip to true once reservations and offers have been run end to end. Until then the Reserve
+  // tab only shows to staff who switched on test mode on the Payments page.
+  depositsLive: false,
   name: 'Coastal Dream Cars',
   phone: '(910) 225-4032',
   tel: '+19102254032',

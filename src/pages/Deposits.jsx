@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Footer, Header } from '../components/Chrome'
 import { Arrow, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
-import { deposit, DEMO, listDeposits, money } from '../lib/store'
+import { deposit, DEMO, listDeposits, money, testMode } from '../lib/store'
 
 const TZ = 'America/New_York'
 const at = (iso) => new Date(iso).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -21,7 +21,7 @@ export function ReserveForm({ v }) {
     const f = Object.fromEntries(new FormData(e.currentTarget))
     setState('busy')
     try {
-      const { url } = await deposit(mode === 'offer' ? 'offer_start' : 'reserve', { ...f, vehicle_id: v.id, consent })
+      const { url } = await deposit(mode === 'offer' ? 'offer_start' : 'reserve', { ...f, vehicle_id: v.id, consent, test: testMode.on() })
       window.location.href = url   // Stripe's own card page
     } catch (err) {
       setState(err.message)
@@ -31,6 +31,7 @@ export function ReserveForm({ v }) {
   const offer = mode === 'offer'
   return (
     <form className="form" onSubmit={submit}>
+      {testMode.on() && <p className="notice warn small">Test mode: this goes through Stripe's test key. Use card 4242 4242 4242 4242.</p>}
       <p className="small quiet">
         {offer
           ? 'Name your price. We first place a $100 hold on your card to keep offers serious. It is not a charge and is released as soon as you send your offer.'
@@ -94,7 +95,7 @@ export function DepositPage() {
         {d === null && (<><h1>We could not find that deposit.</h1><p>{call}</p></>)}
         {d && (
           <>
-            <p className="hud">{d.vehicle_name}</p>
+            <p className="hud">{d.vehicle_name}{d.test && ' · test'}</p>
 
             {s === 'paid' && (<><h1>It is held for you, {first}.</h1><p className="pick-when">Until {at(d.pending_until)}</p><p>We have your $500 deposit{d.kind === 'offer' ? ` and your offer of ${money(d.offer_amount)}` : ''}. We will call you to finish the purchase. The deposit is refundable.</p></>)}
             {s === 'paid_conflict' && (<><h1>Your payment went through, but the car was just taken.</h1><p>Someone completed a deposit moments before you. We will refund your $500 in full and call you.</p></>)}
@@ -171,7 +172,7 @@ function Row({ d, onChange }) {
     <article className="panel appt">
       <header>
         <div><h2>{d.customer_name}</h2><p className="quiet">{d.kind === 'offer' ? 'Private offer' : 'Reservation'} · {d.vehicle_name}</p></div>
-        <span className={`tag ${TAG[d.status] ?? ''}`}>{LABEL[d.status] ?? d.status}</span>
+        <span className={`tag ${TAG[d.status] ?? ''}`}>{d.test && 'Test: '}{LABEL[d.status] ?? d.status}</span>
       </header>
       <dl className="appt-facts">
         {d.kind === 'offer' && <div><dt className="hud">Offer</dt><dd>{d.offer_amount ? money(d.offer_amount) : 'Not entered'}</dd></div>}
