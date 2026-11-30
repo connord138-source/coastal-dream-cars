@@ -69,3 +69,12 @@ $$);
 
 -- A test deposit runs on the Stripe test key (staff only), for trying the flow with test cards.
 alter table public.deposits add column test boolean not null default false;
+
+-- Claiming again for the deposit that already holds the car succeeds, so a retried confirmation is harmless.
+create or replace function public.claim_vehicle(p_vehicle text, p_reason text, p_ref uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.vehicles set status = 'pending', pending_reason = p_reason, pending_until = now() + interval '48 hours', pending_ref = p_ref
+   where id = p_vehicle and (status = 'available' or (status = 'pending' and pending_ref = p_ref));
+  return found;
+end $$;
