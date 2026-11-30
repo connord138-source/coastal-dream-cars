@@ -237,6 +237,17 @@ async function callFn(name, body) {
 }
 export const appointment = (action, payload = {}) => callFn('appointments', { action, ...payload })
 export const googleConnection = (action) => callFn('google', { action })
+/** Staff can switch this browser to Stripe's test mode from the Payments page. */
+export const testMode = {
+  on: () => { try { return localStorage.getItem('cdc.stripeTest') === '1' } catch { return false } },
+  set: (on) => { try { on ? localStorage.setItem('cdc.stripeTest', '1') : localStorage.removeItem('cdc.stripeTest') } catch { /* private window */ } },
+}
+export const deposit = (action, payload = {}) => callFn('deposits', { action, ...payload })
+export async function listDeposits() {
+  const { data, error } = await supabase.from('deposits').select('*').order('created_at', { ascending: false }).limit(300)
+  if (error) throw error
+  return data
+}
 export const stripeConnection = (action, payload = {}) => callFn('stripe', { action, ...payload })
 export async function listAppointments() {
   const { data, error } = await supabase.from('appointment_requests').select('*').order('created_at', { ascending: false }).limit(200)
