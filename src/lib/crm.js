@@ -7,7 +7,7 @@ export const CLOSED = ['Sold', 'Lost', 'Bad Lead/Spam']
 export const OPEN_STATUSES = STATUSES.filter((s) => !CLOSED.includes(s))
 // Moving a lead to one of these means someone actually spoke with the customer.
 const CONTACT_STATUSES = ['Contacted', 'Follow-Up', 'Appointment Scheduled', 'Test Drive Completed', 'Negotiating']
-export const SOURCES = ['Vehicle Inquiry', 'Contact Form', 'Vehicle Appraisal', 'Website Popup', 'Make an Offer', 'Reserve Vehicle', 'Phone Call', 'Walk-In', 'Referral', 'DealerCenter Import', 'Manually Entered', 'Other']
+export const SOURCES = ['Vehicle Inquiry', 'Contact Form', 'Vehicle Appraisal', 'Website Popup', 'Make an Offer', 'Reserve Vehicle', 'Concierge Chat', 'Credit Application', 'Appointment Request', 'Detailing', 'Phone Call', 'Walk-In', 'Referral', 'DealerCenter Import', 'Manually Entered', 'Other']
 export const OPP_TYPES = ['Vehicle Purchase', 'Vehicle Appraisal', 'Sell Us a Car', 'Trade-In', 'Make an Offer', 'Reservation', 'General Inquiry', 'Other']
 export const CUSTOMER_TYPES = ['New Lead', 'Prospect', 'Buyer', 'Seller', 'Previous Customer', 'Service', 'Other']
 export const RATINGS = ['Hot', 'Warm', 'Cold']

@@ -842,3 +842,17 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 .detail-section { display: grid; gap: 1.1rem; margin-bottom: clamp(3rem, 7vw, 5rem); }
 .prices td, .prices th { white-space: nowrap; }
 .prices td:not(:first-child), .prices th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The lead offer: a card in the corner, never a blocking popup. */
+.offer { position: fixed; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 40; width: min(21.5rem, calc(100vw - 2rem)); padding: 1.35rem 1.35rem 1.2rem; border-radius: var(--r); background: rgba(13, 17, 22, 0.92); border: 1px solid var(--line-strong); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); animation: offer-in 0.7s var(--ease) both; }
+.offer, .offer form { display: grid; gap: 0.7rem; }
+.offer h2 { font-size: 1.3rem; margin: 0; line-height: 1.15; }
+.offer p { margin: 0; }
+.offer input { width: 100%; min-height: 2.6rem; padding: 0 0.85rem; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font: inherit; font-size: 0.95rem; }
+.offer input:focus-visible { outline: 2px solid var(--neon-hi); outline-offset: 1px; }
+.offer-x { position: absolute; top: 0.45rem; right: 0.55rem; width: 2.2rem; height: 2.2rem; border: 0; background: none; color: var(--muted); font-size: 1.5rem; line-height: 1; border-radius: 50%; }
+.offer-x:hover { color: #fff; }
+.offer-fine { font-size: 0.75rem; color: var(--muted); }
+@keyframes offer-in { from { opacity: 0; transform: translateY(1.5rem); } }
+@media (prefers-reduced-motion: reduce) { .offer { animation: none; } }
+@media (max-width: 560px) { body:has(.offer) .chat-launch { display: none; } }

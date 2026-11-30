@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /deposit/
+Disallow: /appointment/
+Disallow: /detailing/booking/
+
+Sitemap: https://hfcxjunrvhkcdspfmnpp.supabase.co/functions/v1/feeds?type=sitemap
