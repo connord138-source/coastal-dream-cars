@@ -5,6 +5,7 @@ import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from '
 import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import { AdminAppointments, GoogleCard } from './Appointments'
 import Payments from './admin/Payments'
+import { AdminDeposits } from './Deposits'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
@@ -682,6 +683,7 @@ export default function Staff() {
             <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
             <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
             <NavLink className={item} to="/admin/appointments">Appointments</NavLink>
+            <NavLink className={item} to="/admin/deposits">Deposits and offers</NavLink>
             <NavLink className={item} to="/admin/concierge">Concierge</NavLink>
             <span className="hud">Site</span>
             <NavLink className={item} to="/admin/inventory">Inventory</NavLink>
@@ -703,6 +705,7 @@ export default function Staff() {
             <Route path="crm/customers" element={crm(<Customers />)} />
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
+            <Route path="deposits" element={crm(<AdminDeposits />)} />
             <Route path="appointments" element={crm(<AdminAppointments />)} />
             <Route path="concierge" element={crm(<ConciergeLog />)} />
             <Route path="inventory" element={<Listings />} />
