@@ -4,6 +4,7 @@ import sign from '../assets/logo-sign.webp'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ConciergeLog, CustomerDetail, Customers, Leads, Pipeline, Tasks, Today } from './admin/Crm'
 import { AdminAppointments, GoogleCard } from './Appointments'
+import { InstagramCard } from '../components/Instagram'
 import Payments from './admin/Payments'
 import { AdminDeposits } from './Deposits'
 import { AdminCreditApps } from './Credit'
@@ -661,6 +662,7 @@ function Account({ email }) {
         <div><button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Saving' : 'Change password'}</button></div>
       </form>
       {!DEMO && <GoogleCard />}
+      {!DEMO && <InstagramCard />}
     </>
   )
 }

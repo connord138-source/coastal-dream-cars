@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Footer, Header, Visit } from '../components/Chrome'
 import HeroStage, { canStage } from '../components/HeroStage'
+import { InstagramFeed } from '../components/Instagram'
 import Photo from '../components/Photo'
 import Showroom from '../components/Showroom'
 import Switcher from '../components/Switcher'
@@ -141,6 +142,7 @@ export default function Home() {
         )}
 
         <Switcher />
+        <InstagramFeed />
         <Visit />
       </main>
       <Footer />
