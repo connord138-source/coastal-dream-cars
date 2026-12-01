@@ -26,9 +26,9 @@ Only people in `public.staff` can add or change listings or read messages; shopp
 
 ## Deploy (Cloudflare Workers)
 
-The Cloudflare project is a Worker serving static assets, not a Pages project. Build command `npm run build`, deploy command `npx wrangler deploy`. The two `VITE_` variables go under the Worker's Settings > Build > Variables and secrets (they are read at build time, not at run time).
+The Cloudflare project is a Worker serving static assets with one small script, not a Pages project. Build command `npm run build`, deploy command `npx wrangler deploy`. The two `VITE_` variables go under the Worker's Settings > Build > Variables and secrets (they are read at build time, not at run time).
 
-`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop.
+`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. It also puts a small script (`worker/index.js`) in front of car pages only, so a car link pasted into a message or a social post shows the car's name, price and photo. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop.
 
 ## 3D walkthroughs
 
