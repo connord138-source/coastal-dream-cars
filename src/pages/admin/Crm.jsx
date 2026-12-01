@@ -545,7 +545,7 @@ export function ConciergeLog() {
         {c.lead && (
           <div className="panel" style={{ marginTop: '1.25rem' }}>
             <dl className="sticker">
-              {[['Wants', c.lead.wants?.replace(/_/g, ' ')], ['Intent', c.lead.intent], ['Car', c.lead.car], ['Phone', c.lead.phone], ['Email', c.lead.email], ['Preferred time', c.lead.preferred_time]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              {[['Wants', c.lead.wants?.replace(/_/g, ' ')], ['Intent', c.lead.intent], ['Car', c.lead.car], ['Offer', c.lead.offer?.amount && '$' + Number(c.lead.offer.amount).toLocaleString('en-US')], ['Paying', c.lead.offer?.payment], ['Trade-in', c.lead.offer?.trade_in], ['Deposit timing', c.lead.offer?.deposit_timing], ['Phone', c.lead.phone], ['Email', c.lead.email], ['Preferred time', c.lead.preferred_time]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
             <p style={{ marginTop: '1rem' }}>{c.lead.summary}</p>
             {c.customer_id && <p style={{ marginTop: '1rem' }}><Link className="link" to={`/admin/crm/customers/${c.customer_id}`}>Open this customer</Link></p>}
