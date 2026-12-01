@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Arrow, Reveal, TLink } from '../lib/motion'
-import { SITE } from '../lib/site'
 
 const SERVICES = [
   {
@@ -21,9 +20,9 @@ const SERVICES = [
   {
     id: 'detailing', name: 'Fast Finish Detailing',
     line: 'The detailers who prepare our inventory also work on customer cars.',
-    text: 'Call the showroom to book your car in.',
-    points: ['Paint correction', 'Ceramic coating', 'Paint protection film'],
-    cta: 'Schedule a detail', href: `tel:${SITE.tel}`,
+    text: 'Book online with a $25 deposit, at the showroom or at your address.',
+    points: ['Interior and exterior details', 'Paint correction', 'Ceramic coating'],
+    cta: 'Book a detail', to: '/detailing',
   },
 ]
 

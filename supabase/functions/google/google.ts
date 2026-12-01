@@ -101,20 +101,26 @@ export async function mail(db: any, to: string, subject: string, body: { html: s
   }
 }
 
-/** One hour on the team calendar, with the customer invited so Google sends them the invitation. */
-export async function addEvent(db: any, e: { summary: string; description: string; startIso: string; attendee: string }) {
+const cal = (id?: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id || 'primary')}/events`
+
+/**
+ * An event on the team calendar, or on another calendar the account can write to (`calendarId`).
+ * One hour unless `endIso` is given. With `attendee`, Google sends that person the invitation.
+ */
+export async function addEvent(db: any, e: { summary: string; description: string; startIso: string; endIso?: string; attendee?: string; calendarId?: string; location?: string }) {
   try {
     const a = await access(db)
     if (!a) return null
     const start = new Date(e.startIso)
-    const res = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=all', {
+    const end = e.endIso ? new Date(e.endIso) : new Date(start.getTime() + 3600_000)
+    const res = await fetch(`${cal(e.calendarId)}?sendUpdates=all`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${a.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        summary: e.summary, description: e.description, location: 'Coastal Dream Cars, 5208 Carolina Beach Rd, Suite 101, Wilmington, NC 28412',
+        summary: e.summary, description: e.description, location: e.location ?? 'Coastal Dream Cars, 5208 Carolina Beach Rd, Suite 101, Wilmington, NC 28412',
         start: { dateTime: start.toISOString(), timeZone: TIMEZONE },
-        end: { dateTime: new Date(start.getTime() + 3600_000).toISOString(), timeZone: TIMEZONE },
-        attendees: [{ email: e.attendee }], guestsCanModify: false, guestsCanInviteOthers: false,
+        end: { dateTime: end.toISOString(), timeZone: TIMEZONE },
+        ...(e.attendee ? { attendees: [{ email: e.attendee }], guestsCanModify: false, guestsCanInviteOthers: false } : {}),
       }),
     })
     if (!res.ok) { console.error('calendar add failed', res.status, await res.text()); return null }
@@ -126,10 +132,39 @@ export async function addEvent(db: any, e: { summary: string; description: strin
   }
 }
 
-export async function removeEvent(db: any, id: string) {
+export async function removeEvent(db: any, id: string, calendarId?: string) {
   try {
     const a = await access(db)
     if (!a || !id) return
-    await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(id)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${a.token}` } })
+    await fetch(`${cal(calendarId)}/${encodeURIComponent(id)}?sendUpdates=all`, { method: 'DELETE', headers: { Authorization: `Bearer ${a.token}` } })
   } catch { /* best effort */ }
+}
+
+/**
+ * The times already taken on a calendar between two instants, as [{start,end}]. All-day and
+ * "free" events are left out. Null when the calendar cannot be read, so the caller can tell
+ * "nothing booked" from "could not look".
+ */
+export async function busyTimes(db: any, q: { calendarId?: string; timeMin: string; timeMax: string }) {
+  try {
+    const a = await access(db)
+    if (!a) return null
+    const out: { start: string; end: string }[] = []
+    let page = ''
+    do {
+      const params = new URLSearchParams({ timeMin: q.timeMin, timeMax: q.timeMax, singleEvents: 'true', maxResults: '250', ...(page ? { pageToken: page } : {}) })
+      const res = await fetch(`${cal(q.calendarId)}?${params}`, { headers: { Authorization: `Bearer ${a.token}` } })
+      if (!res.ok) { console.error('calendar read failed', res.status, await res.text()); return null }
+      const data = await res.json()
+      for (const ev of data.items ?? []) {
+        if (ev.status === 'cancelled' || ev.transparency === 'transparent' || !ev.start?.dateTime || !ev.end?.dateTime) continue
+        out.push({ start: ev.start.dateTime, end: ev.end.dateTime })
+      }
+      page = data.nextPageToken ?? ''
+    } while (page)
+    return out
+  } catch (err) {
+    console.error('calendar read failed', (err as Error).message)
+    return null
+  }
 }

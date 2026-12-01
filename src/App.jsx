@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { glideTo, jumpTo, routeSettled, ScrollProgress, startSmoothScroll } from './lib/motion'
 import Concierge from './components/Concierge'
+import LeadOffer from './components/LeadOffer'
 import { DEMO } from './lib/store'
 import Home from './pages/Home'
 import Inventory from './pages/Inventory'
@@ -11,6 +12,7 @@ import { About, Contact, PreviouslySold } from './pages/Simple'
 import { AppointmentPick } from './pages/Appointments'
 import { DepositPage } from './pages/Deposits'
 import { CreditApplication } from './pages/Credit'
+import { DetailingBooking, DetailingPage } from './pages/Detailing'
 
 // Staff tools are loaded only when someone opens /admin.
 const Staff = lazy(() => import('./pages/Staff'))
@@ -41,6 +43,7 @@ export default function App() {
       <ScrollTop />
       {!staff && <ScrollProgress />}
       {!staff && !DEMO && <Concierge />}
+      {!staff && !DEMO && <LeadOffer />}
       <Suspense fallback={null}>
         {/* Public addresses match the old site, so existing links and search results keep working. */}
         <Routes>
@@ -52,6 +55,9 @@ export default function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/appointment/:token/pick" element={<AppointmentPick />} />
+          <Route path="/detailing" element={<DetailingPage />} />
+          <Route path="/detailing/booking/:token" element={<DetailingBooking />} />
+          <Route path="/detailing/cancel/:token" element={<DetailingBooking />} />
           <Route path="/credit-application" element={<CreditApplication />} />
           <Route path="/deposit/:token" element={<DepositPage />} />
           <Route path="/admin/*" element={<Staff />} />

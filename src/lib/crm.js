@@ -7,7 +7,7 @@ export const CLOSED = ['Sold', 'Lost', 'Bad Lead/Spam']
 export const OPEN_STATUSES = STATUSES.filter((s) => !CLOSED.includes(s))
 // Moving a lead to one of these means someone actually spoke with the customer.
 const CONTACT_STATUSES = ['Contacted', 'Follow-Up', 'Appointment Scheduled', 'Test Drive Completed', 'Negotiating']
-export const SOURCES = ['Vehicle Inquiry', 'Contact Form', 'Vehicle Appraisal', 'Website Popup', 'Make an Offer', 'Reserve Vehicle', 'Phone Call', 'Walk-In', 'Referral', 'DealerCenter Import', 'Manually Entered', 'Other']
+export const SOURCES = ['Vehicle Inquiry', 'Contact Form', 'Vehicle Appraisal', 'Website Popup', 'Make an Offer', 'Reserve Vehicle', 'Concierge Chat', 'Credit Application', 'Appointment Request', 'Detailing', 'Phone Call', 'Walk-In', 'Referral', 'DealerCenter Import', 'Manually Entered', 'Other']
 export const OPP_TYPES = ['Vehicle Purchase', 'Vehicle Appraisal', 'Sell Us a Car', 'Trade-In', 'Make an Offer', 'Reservation', 'General Inquiry', 'Other']
 export const CUSTOMER_TYPES = ['New Lead', 'Prospect', 'Buyer', 'Seller', 'Previous Customer', 'Service', 'Other']
 export const RATINGS = ['Hot', 'Warm', 'Cold']
@@ -97,3 +97,34 @@ export async function finishTask(task, status, who) {
 
 export const saveCustomerVehicle = async (v) => ok(await supabase.from('customer_vehicles').insert(v).select().single())
 export const removeCustomerVehicle = async (id) => ok(await supabase.from('customer_vehicles').delete().eq('id', id))
+
+/* ---------- email, templates, duplicates ---------- */
+
+/** Send one email to a customer from team@. The `crm-mail` function sends it and logs it. */
+export async function sendCustomerEmail(payload) {
+  const { data, error } = await supabase.functions.invoke('crm-mail', { body: payload })
+  if (error) {
+    const said = await error.context?.json?.().then((b) => b?.error).catch(() => null)
+    throw new Error(said ?? 'The email did not send.')
+  }
+  return data
+}
+export const listTemplates = async () => ok(await supabase.from('email_templates').select('*').order('name'))
+export const saveTemplate = async ({ id, name, subject, body }) =>
+  ok(id ? await supabase.from('email_templates').update({ name, subject, body }).eq('id', id).select().single() : await supabase.from('email_templates').insert({ name, subject, body }).select().single())
+export const removeTemplate = async (id) => ok(await supabase.from('email_templates').delete().eq('id', id))
+/** Fold `dropId` into `keepId`. Leads, activity, tasks and vehicles move across; the duplicate is removed. */
+export const mergeCustomers = async (keepId, dropId) => ok(await supabase.rpc('merge_customers', { p_keep: keepId, p_drop: dropId }))
+
+/* ---------- imports and appraisal analytics ---------- */
+
+export const insertCustomers = async (rows) => ok(await supabase.from('customers').insert(rows).select('id, first_name, last_name'))
+export const insertOpportunities = async (rows) => ok(await supabase.from('opportunities').insert(rows).select('id'))
+/** Every valuation request made on this site, with what SpecScan answered, plus the old site's appraisal requests. */
+export async function listAppraisals() {
+  const [mine, old] = await Promise.all([
+    supabase.from('inquiries').select('id, created_at, name, vehicle, valuation, customer_id').not('valuation', 'is', null).order('created_at', { ascending: false }).limit(500),
+    supabase.from('legacy_records').select('legacy_id, created_at, data').eq('kind', 'AppraisalRequest').order('created_at', { ascending: false }),
+  ])
+  return { requests: ok(mine), legacy: ok(old) }
+}

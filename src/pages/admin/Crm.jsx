@@ -7,6 +7,7 @@ import {
   saveCustomerVehicle, saveTask, setStatus, SOURCES, STATUSES, TASK_TYPES, today, updateOpportunity,
 } from '../../lib/crm'
 import { latestBriefing, listConversations, money, runAgent } from '../../lib/store'
+import { EmailBox } from './CrmTools'
 
 const day = (d) => (d ? new Date(d.length === 10 ? `${d}T12:00` : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
 const daysAhead = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }
@@ -121,6 +122,7 @@ function Briefing() {
 function FrontDesk({ o, c, who, reload, run }) {
   const fd = o.metadata?.front_desk
   const [copied, setCopied] = useState(false)
+  const [sending, setSending] = useState(false)
   const due = (n) => { const d = new Date(); d.setDate(d.getDate() + Math.max(0, Math.round(n))); return d.toLocaleDateString('en-CA') }
   return (
     <div className="agent">
@@ -143,8 +145,10 @@ function FrontDesk({ o, c, who, reload, run }) {
             <p>{fd.reply_body}</p>
             <div className="btn-row">
               <button className="btn sm" onClick={() => navigator.clipboard.writeText(fd.reply_body).then(() => 'Copied', () => 'Select the text to copy it').then((msg) => { setCopied(msg); setTimeout(() => setCopied(false), 2500) })}>{copied || 'Copy reply'}</button>
-              {c.primary_email && !c.do_not_email && <a className="btn sm ghost" href={`mailto:${c.primary_email}?subject=${encodeURIComponent(fd.reply_subject)}&body=${encodeURIComponent(fd.reply_body)}`}>Open in email</a>}
+              {c.primary_email && !c.do_not_email && <button className="btn sm ghost" onClick={() => setSending(!sending)}>{sending ? 'Close' : 'Edit and send'}</button>}
             </div>
+            {/* The draft is only ever sent by a person, after they have read and can change it. */}
+            {sending && <EmailBox c={c} opportunity={o} start={{ subject: fd.reply_subject, body: fd.reply_body }} done={() => { setSending(false); reload() }} />}
           </div>
         </>
       )}
@@ -402,7 +406,7 @@ export function CustomerDetail({ who }) {
     if (!note.trim()) return
     run(() => addActivity({ customer_id: c.id, opportunity_id: active?.id ?? null, vehicle_id: active?.vehicle_id ?? null, activity_type: kind, content: note.trim() }, who, { contacted: kind !== 'Note' }).then(() => setNote('')))
   }
-  const TABS = [['activity', `Activity (${activities.length})`], ['opportunities', `Opportunities (${opportunities.length})`], ['tasks', `Tasks (${tasks.filter((t) => t.status === 'Open').length})`], ['vehicles', `Vehicles (${vehicles.length})`]]
+  const TABS = [['activity', `Activity (${activities.length})`], ['opportunities', `Opportunities (${opportunities.length})`], ['tasks', `Tasks (${tasks.filter((t) => t.status === 'Open').length})`], ['vehicles', `Vehicles (${vehicles.length})`], ['email', 'Email']]
   return (
     <>
       <Link className="back" to="/admin/crm/customers">← Customers</Link>
@@ -439,6 +443,7 @@ export function CustomerDetail({ who }) {
             {TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
           </div>
 
+          {tab === 'email' && <EmailBox c={c} opportunity={active} done={reload} />}
           {tab === 'activity' && (activities.length === 0 ? <p className="quiet small">Nothing logged yet.</p> : (
             <ol className="timeline">
               {activities.map((a) => (
@@ -540,7 +545,7 @@ export function ConciergeLog() {
         {c.lead && (
           <div className="panel" style={{ marginTop: '1.25rem' }}>
             <dl className="sticker">
-              {[['Wants', c.lead.wants?.replace(/_/g, ' ')], ['Intent', c.lead.intent], ['Car', c.lead.car], ['Phone', c.lead.phone], ['Email', c.lead.email], ['Preferred time', c.lead.preferred_time]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              {[['Wants', c.lead.wants?.replace(/_/g, ' ')], ['Intent', c.lead.intent], ['Car', c.lead.car], ['Offer', c.lead.offer?.amount && '$' + Number(c.lead.offer.amount).toLocaleString('en-US')], ['Paying', c.lead.offer?.payment], ['Trade-in', c.lead.offer?.trade_in], ['Deposit timing', c.lead.offer?.deposit_timing], ['Phone', c.lead.phone], ['Email', c.lead.email], ['Preferred time', c.lead.preferred_time]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
             <p style={{ marginTop: '1rem' }}>{c.lead.summary}</p>
             {c.customer_id && <p style={{ marginTop: '1rem' }}><Link className="link" to={`/admin/crm/customers/${c.customer_id}`}>Open this customer</Link></p>}
