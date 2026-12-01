@@ -28,7 +28,7 @@ Only people in `public.staff` can add or change listings or read messages; shopp
 
 The Cloudflare project is a Worker serving static assets with one small script, not a Pages project. Build command `npm run build`, deploy command `npx wrangler deploy`. The two `VITE_` variables go under the Worker's Settings > Build > Variables and secrets (they are read at build time, not at run time).
 
-`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. It also puts a small script (`worker/index.js`) in front of car pages only, so a car link pasted into a message or a social post shows the car's name, price and photo. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop.
+`wrangler.jsonc` points at `dist` and sets single-page-application handling, which is what makes a refresh on a deep link work. It also puts a small script (`worker/index.js`) in front of car pages only, so a car link pasted into a message or a social post shows the car's name, price and photo. Do not add a `public/_redirects` catch-all: Workers rejects it as an infinite loop. Cloudflare's build deploys with the Wrangler version named in `package.json`, which is why `wrangler` is listed there as a development tool: without it the build falls back to an older Wrangler that rejects this configuration.
 
 ## 3D walkthroughs
 
