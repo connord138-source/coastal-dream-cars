@@ -7,6 +7,7 @@ import {
   saveCustomerVehicle, saveTask, setStatus, SOURCES, STATUSES, TASK_TYPES, today, updateOpportunity,
 } from '../../lib/crm'
 import { latestBriefing, listConversations, money, runAgent } from '../../lib/store'
+import { AgentButton } from '../../components/Agents'
 import { EmailBox } from './CrmTools'
 
 const day = (d) => (d ? new Date(d.length === 10 ? `${d}T12:00` : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
@@ -80,18 +81,7 @@ function TaskForm({ who, customer_id = null, opportunity_id = null, done }) {
 /* ---------- agents ---------- */
 
 /** A button that runs an agent and reports failure in place. */
-function AgentButton({ label, busyLabel, run, className = 'btn sm ghost' }) {
-  const [state, setState] = useState(null) // null | 'busy' | an error message
-  const go = async () => { setState('busy'); try { await run(); setState(null) } catch (e) { setState(e.message) } }
-  return (
-    <>
-      <button type="button" className={className} disabled={state === 'busy'} onClick={go}>{state === 'busy' ? busyLabel : label}</button>
-      {state && state !== 'busy' && <span className="small notice err" role="alert">{state}</span>}
-    </>
-  )
-}
-
-/** The manager agent's briefing at the top of Today. Written on request, never automatically. */
+/** The manager agent's briefing at the top of Today. Written each morning by a timer, and again whenever staff ask. */
 function Briefing() {
   const { data, reload } = useLoad(latestBriefing)
   const b = data?.content
