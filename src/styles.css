@@ -877,3 +877,17 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 
 .import-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
 .import-map small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Instagram, on the home page: the latest posts as square tiles. The caption rises on hover or focus. */
+.insta-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.5rem, 1vw, 0.9rem); }
+.insta-grid a { position: relative; display: block; aspect-ratio: 1; border-radius: var(--r); overflow: hidden; background: var(--raised); isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.insta-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.9s var(--ease); }
+.insta-cap { position: absolute; inset: auto 0 0 0; display: grid; gap: 0.35rem; padding: 2.5rem 0.9rem 0.85rem; background: linear-gradient(to top, rgba(7, 9, 12, 0.88), rgba(7, 9, 12, 0)); opacity: 0; transform: translateY(0.4rem); transition: opacity 0.3s, transform 0.5s var(--ease); }
+.insta-text { font-size: 0.875rem; line-height: 1.35; color: #e8edf3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.insta-grid a:focus-visible .insta-cap { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .insta-grid a:hover img { transform: scale(1.045); }
+  .insta-grid a:hover .insta-cap { opacity: 1; transform: none; }
+}
+@media (max-width: 860px) { .insta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .insta-grid img, .insta-cap { transition: none; } }

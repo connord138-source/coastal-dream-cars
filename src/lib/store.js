@@ -290,6 +290,9 @@ export async function listDeposits() {
   return data
 }
 export const stripeConnection = (action, payload = {}) => callFn('stripe', { action, ...payload })
+export const instagram = (action, payload = {}) => callFn('instagram', { action, ...payload })
+/** The home page's Instagram posts. Empty when Instagram is not connected or the lookup fails. */
+export const instagramFeed = async () => (DEMO ? { posts: [] } : callFn('instagram', { action: 'feed' }))
 export async function listAppointments() {
   const { data, error } = await supabase.from('appointment_requests').select('*').order('created_at', { ascending: false }).limit(200)
   if (error) throw error
