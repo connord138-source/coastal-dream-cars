@@ -4,6 +4,7 @@ import { Footer, Header } from '../components/Chrome'
 import { Arrow, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
 import { deposit, DEMO, listDeposits, money, testMode } from '../lib/store'
+import { PaymentsDesk } from '../components/Agents'
 
 const TZ = 'America/New_York'
 const at = (iso) => new Date(iso).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -211,6 +212,7 @@ export function AdminDeposits() {
       <div className="section-head"><h1>Deposits and offers</h1></div>
       <p className="quiet" style={{ maxWidth: '44rem' }}>Reservation deposits and private offers taken through Stripe. A paid deposit marks the car pending for 48 hours. Refunds go back through Stripe when you press the button here.</p>
       {error && <p className="notice err">{error}</p>}
+      {!DEMO && <PaymentsDesk />}
       {list && <label className="agree" style={{ marginTop: '1rem' }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /><span>Show abandoned and expired too ({list.length - (list.filter((d) => !quiet.includes(d.status)).length)})</span></label>}
       {list && !shown.length && <p className="quiet">Nothing here yet.</p>}
       <div className="appts">

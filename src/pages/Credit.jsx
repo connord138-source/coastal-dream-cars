@@ -4,6 +4,7 @@ import { Footer, Header } from '../components/Chrome'
 import { Arrow, Reveal, TLink } from '../lib/motion'
 import { SITE } from '../lib/site'
 import { creditDocUrl, creditViews, DEMO, listCreditApps, revealCredit, submitCredit, updateCreditApp, uploadCreditDoc } from '../lib/store'
+import { CreditDesk } from '../components/Agents'
 
 const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 const EMPLOYMENT = ['W2 Employment', '1099 Contractor', 'Self-Employed', 'Retired', 'Other']
@@ -327,6 +328,7 @@ function Application({ a, onChange }) {
             <div className="actions">{a.dl_photos.map((p, i) => <button key={p} className="btn sm ghost" disabled={busy} onClick={() => openDoc(p)}>Licence photo {i + 1}</button>)}</div>
           )}
           <Facts data={a.details ?? {}} />
+          {!DEMO && <CreditDesk a={a} onChange={onChange} />}
           <label className="field"><span>Staff notes</span><textarea rows="2" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           <div><button className="btn sm" disabled={busy || notes === (a.staff_notes ?? '')} onClick={() => patch({ staff_notes: notes })}>Save notes</button></div>
           <p className="small quiet">{views?.length ? `Sealed details opened ${views.length} ${views.length === 1 ? 'time' : 'times'}, last by ${views[0].viewed_by_email ?? 'staff'} on ${when(views[0].viewed_at)}.` : 'Sealed details have not been opened.'}</p>

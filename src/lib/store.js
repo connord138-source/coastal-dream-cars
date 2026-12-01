@@ -256,7 +256,7 @@ const AGENT_ERRORS = {
   not_configured: 'The agents have no Anthropic key yet.', staff_only: 'Only signed-in staff can use the agents.',
   busy: 'The model is busy. Try again in a minute.', declined: 'The model declined that request.',
 }
-/** Ask one of the back-office agents (front_desk, inventory, manager). Returns its result; it changes nothing by itself. */
+/** Ask one of the back-office agents (front_desk, inventory, manager, payments, credit_desk). Returns its result; it changes nothing by itself. */
 export async function runAgent(agent, payload = {}) {
   const { data, error } = await supabase.functions.invoke('staff-agents', { body: { agent, ...payload } })
   if (error) {
@@ -321,7 +321,7 @@ export async function updateDetailingEstimate(id, patch) {
 /* ---------- credit applications ---------- */
 
 // Never '*': the sealed column is not readable, and asking for it fails the whole query.
-const CREDIT_COLUMNS = 'id, legacy_id, status, first_name, last_name, email, phone, vehicle_of_interest, has_co_applicant, details, ssn_last4, dl_photos, staff_notes, created_at'
+const CREDIT_COLUMNS = 'id, legacy_id, status, first_name, last_name, email, phone, vehicle_of_interest, has_co_applicant, details, ssn_last4, dl_photos, staff_notes, desk_review, created_at'
 export const submitCredit = (body) => callFn('credit', body)
 /** Licence photos go to a private bucket: applicants can add a file but nobody outside staff can read one. */
 export async function uploadCreditDoc(folder, file) {
@@ -357,7 +357,14 @@ export async function creditDocUrl(path) {
 }
 
 export async function latestBriefing() {
-  const { data, error } = await supabase.from('briefings').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const { data, error } = await supabase.from('briefings').select('*').eq('kind', 'manager').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  if (error) throw error
+  return data
+}
+/** The payments agent's most recent check, if it is from the last day. Older ones describe a state that has moved on. */
+export async function latestPaymentsCheck() {
+  const since = new Date(Date.now() - 86400000).toISOString()
+  const { data, error } = await supabase.from('briefings').select('*').eq('kind', 'payments').gte('created_at', since).order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
   return data
 }

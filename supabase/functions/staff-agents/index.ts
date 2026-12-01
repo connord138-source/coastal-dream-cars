@@ -1,6 +1,7 @@
-// The back-office agents staff call from the admin: front desk, inventory and manager.
-// Each is one request to Claude that returns a fixed shape; none of them sends, publishes or
-// changes a record on its own. Staff apply what they agree with. Signed-in staff only.
+// The back-office agents staff call from the admin: front desk, inventory, manager, payments and
+// credit desk. Each is one request to Claude that returns a fixed shape; none of them sends,
+// publishes or changes a record on its own. Staff apply what they agree with. Signed-in staff
+// only, except the manager briefing, which a morning timer may also ask for.
 //
 // Standing rules: nothing here is given a Social Security number, date of birth or licence
 // number, and nothing here can move money.
@@ -12,7 +13,7 @@ import { z } from 'npm:zod'
 const MODEL = 'claude-opus-5-5'
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
@@ -131,6 +132,114 @@ Be concrete: name the customer, the car and the fact. A lead nobody has contacte
   return { result: data }
 }
 
+/* ---------- payments ---------- */
+
+const Payments = z.object({
+  headline: z.string().describe('One sentence: is anything waiting on a person, and how much'),
+  actions: z.array(z.object({
+    title: z.string().describe('What a person should do, as an instruction, naming the customer and the car or service'),
+    why: z.string().describe('One sentence with the fact behind it: the status, the amount, the time'),
+    screen: z.enum(['deposits', 'detailing']).describe('Which admin screen has the button'),
+    press: z.string().describe('The button or step on that screen, in a few words'),
+    urgency: z.enum(['today', 'soon', 'watch']),
+  })).describe('Most urgent first. Empty when nothing needs a person.'),
+})
+
+const hours = (iso: string | null) => (iso ? Math.round((new Date(iso).getTime() - Date.now()) / 360000) / 10 : null)
+// Times go to the model already in Wilmington time, so nothing it writes is in UTC.
+const local = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null)
+
+async function payments(db: any, body: any) {
+  const since = new Date(Date.now() - 45 * 86400_000).toISOString()
+  // No card details exist in these tables (Stripe holds them), and the offer floor is left out.
+  let deposits = db.from('deposits').select('kind, status, vehicle_name, customer_name, offer_amount, amount, pending_until, session_expires_at, refund_id, staff_notes, test, created_at, updated_at').gte('created_at', since).not('status', 'in', '("ended","expired","awaiting_payment","awaiting_auth")').order('created_at', { ascending: false }).limit(80)
+  let details = db.from('detailing_bookings').select('status, customer_name, vehicle, service_type, location, total, deposit, service_start, refund_id, cancel_reason, staff_notes, test, created_at').gte('created_at', since).in('status', ['confirmed', 'cancel_requested']).order('service_start', { ascending: true }).limit(80)
+  // Test payments only count when staff are working in test mode.
+  if (body.include_tests !== true) { deposits = deposits.eq('test', false); details = details.eq('test', false) }
+  const [{ data: d }, { data: b }, { data: stripe }] = await Promise.all([deposits, details, db.from('integrations').select('name').in('name', ['stripe', 'stripe_test'])])
+  const snapshot = {
+    now: new Date().toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    stripe_live_key_connected: (stripe ?? []).some((r: any) => r.name === 'stripe'),
+    reservations_and_offers: (d ?? []).map((x: any) => ({ ...x, pending_until: local(x.pending_until), session_expires_at: local(x.session_expires_at), created_at: local(x.created_at), updated_at: undefined, hours_until_hold_ends: hours(x.pending_until), minutes_in_this_status: Math.round((Date.now() - new Date(x.updated_at).getTime()) / 60000) })),
+    detailing: (b ?? []).map((x: any) => ({ ...x, service_start: local(x.service_start), created_at: local(x.created_at), hours_until_appointment: hours(x.service_start) })),
+  }
+  const system = `You are the payments desk for Coastal Dream Cars. You read the deposits the website has taken through Stripe and say what is waiting on a person. You cannot refund, capture, release or change anything; every action is a button a staff member presses, and you name it.
+
+What the statuses mean, for reservations and offers:
+- paid: a $500 deposit is in and the car is held until pending_until. Before the hold ends someone should call the customer and finish the sale. Once it has ended (hours_until_hold_ends below zero) staff must either mark it sold or refund the deposit to put the car back on sale.
+- paid_conflict: the customer paid but another buyer got the car first. The deposit must be refunded and the customer called. Always today.
+- sent_to_team: an offer came in and is waiting for an answer from a person. The customer was told someone would be in touch.
+- eligible: an offer was sent and the customer was invited to place the $500 deposit but has not. Worth a call.
+- confirming: a payment is being confirmed. Normal for a few minutes; if minutes_in_this_status is over 20, staff should look the payment up in Stripe.
+- active: the customer is entering an offer right now. Nothing to do.
+- refunded, completed: finished. Mention only if staff_notes show something left open.
+For detailing:
+- cancel_requested: the customer asked to cancel inside 48 hours. Policy keeps the $25 deposit; staff decide to keep it and cancel, or refund it.
+- confirmed: booked and paid. Only worth a line when the appointment is within 24 hours, as a reminder that it is coming.
+
+The buttons, so you can name the right one. On Deposits and offers each row has "Mark sold" and "Refund the deposit" once a deposit is paid; an offer is answered by calling the customer, there is no button for it. On Detailing a late cancellation has "Cancel, keep the deposit" and "Cancel and refund".
+
+Be concrete: name the customer and the car or service, give the amount and the time (the times you are given are already Wilmington time). Write for a person at the front desk: say what happened in plain words and never use the status codes themselves. Do not judge whether an offer is good or what to answer; that is the owner's call. Rows marked test are staff trying the system: say so in the title. If nothing needs a person, say that in the headline and return no actions. Use only what is in the snapshot.`
+  const out = await ask(system, `Snapshot:\n${JSON.stringify(snapshot, null, 1)}`, Payments)
+  if (out.error) return out
+  const content = { ...out.value, counts: { reservations_and_offers: snapshot.reservations_and_offers.length, detailing: snapshot.detailing.length }, tests_included: body.include_tests === true }
+  const { data } = await db.from('briefings').insert({ kind: 'payments', content, requested_by: body.who ?? null }).select('*').single()
+  return { result: data }
+}
+
+/* ---------- credit desk ---------- */
+
+const CreditDesk = z.object({
+  read: z.string().describe('Two sentences: what is being asked for and how complete the application is'),
+  ready_for_lender: z.boolean().describe('True only when nothing in missing would stop a lender from starting'),
+  missing: z.array(z.string()).describe('What a lender will want that is not here, each as a short plain item. Empty if nothing.'),
+  checks: z.array(z.object({ item: z.string(), note: z.string() })).describe('Things staff should confirm with the applicant because they look inconsistent or unusual. Empty if nothing.'),
+  next_step: z.string().describe('The single best next action for the person handling this, in one sentence'),
+  message_subject: z.string(),
+  message_body: z.string().describe('A short note to the applicant asking for what is missing, or confirming the application is in hand if nothing is. Plain text. Signed "Coastal Dream Cars".'),
+})
+
+async function creditDesk(db: any, body: any) {
+  // Named columns only. The sealed column (Social Security number, date of birth, licence number)
+  // and the last four digits are never selected here.
+  const { data: a } = await db.from('credit_applications').select('id, status, first_name, email, vehicle_of_interest, has_co_applicant, details, dl_photos, created_at').eq('id', String(body.application_id ?? '')).maybeSingle()
+  if (!a) return { error: 'application_not_found' }
+  const d = a.details ?? {}
+  const count = (x: unknown) => (Array.isArray(x) ? x.length : x ? 1 : 0)
+  const { data: cars } = await db.from('vehicles').select('year, make, model, trim, price, status').neq('status', 'draft')
+  const wanted = String(a.vehicle_of_interest ?? '').toLowerCase()
+  const car = wanted ? (cars ?? []).find((v: any) => wanted.includes(String(v.model).toLowerCase()) && wanted.includes(String(v.make).toLowerCase())) : null
+  // A short list of what the desk needs, built by hand so nothing else in the record travels:
+  // no street address, no employer address, no references' names, no bank details, no phone.
+  const facts = {
+    received: a.created_at, status: a.status, first_name: a.first_name, vehicle_of_interest: a.vehicle_of_interest,
+    listed_car: car ? { car: titleOf(car), price: Number(car.price), status: car.status } : 'not matched to a car on the site',
+    money_down: d.money_down ?? null, has_trade_in: d.has_trade ?? null, self_reported_credit: d.credit_rating ?? null,
+    home: { state: d.state ?? null, rent_or_own: d.rent_own ?? null, monthly_payment: d.monthly_payment ?? null, years_at_address: d.years_at_address ?? null, previous_addresses_given: count(d.prev_addresses) },
+    work: { type: d.employment_type ?? null, employer_named: !!d.company_name, position: d.title_position ?? null, years: d.years_employed ?? null, months: d.months_employed ?? null, hire_date: d.hire_date ?? null, gross_monthly_income: d.gross_monthly_salary ?? null, previous_employers_given: count(d.prev_employers) },
+    references_given: count(d.references), bank_named: !!d.bank_name,
+    licence: { photos_on_file: count(a.dl_photos), state: d.dl_state ?? null, expired: d.dl_expiration ? new Date(d.dl_expiration).getTime() < Date.now() : 'expiry not given' },
+    co_applicant: a.has_co_applicant ? (d.co_applicant ? 'details given' : 'the applicant said there is a co-applicant but gave no details for them') : 'none',
+  }
+  const system = `You are the credit desk for Coastal Dream Cars. A finance application has come in from the website and the person handling it wants to know whether it is complete enough to send to a lender, and what to ask the applicant for. You advise; a person decides and sends.
+
+${HOUSE}
+
+You do not approve, decline, score or predict anything. Say nothing about whether the applicant will qualify, what rate or term they might get, or whether the deal makes sense for them. Do not comment on anything about the person beyond what is on the form. Identity numbers and the date of birth are held separately and you are not shown them; treat them as present and never ask for them by message.
+
+What lenders usually want before they start: two years of home history and two years of work history (previous address or employer if the current one is shorter), a stated monthly income, a housing payment, the amount down, a readable licence that has not expired, and the co-applicant's details when there is one. Flag figures that look like a typing slip (an income or payment that is far out of line with the rest) as a check, not a judgement.
+
+For the message: ${VOICE} Under 110 words. Ask only for what is in missing, as a short list in a sentence. Never ask anyone to send a Social Security number, date of birth, licence number or bank details by email or text; missing documents come through the secure application page or in person.`
+  const out = await ask(system, `The application, reduced to what you need:\n${JSON.stringify(facts, null, 1)}`, CreditDesk)
+  if (out.error) return out
+  const result = { ...out.value, at: new Date().toISOString(), by: body.who ?? 'staff' }
+  await db.from('credit_applications').update({ desk_review: result }).eq('id', a.id)
+  // Logged on the customer when the applicant is already in the CRM.
+  const { data: c } = a.email ? await db.from('customers').select('id').eq('normalized_email', String(a.email).trim().toLowerCase()).limit(1).maybeSingle() : { data: null }
+  if (c) await db.from('activities').insert({ customer_id: c.id, activity_type: 'Credit Desk', actor: 'agent', admin_user: 'Credit desk', content: `${result.read}\nSuggested: ${result.next_step}` })
+  return { result }
+}
+
 /* ---------- the model call ---------- */
 
 async function ask(system: string, user: string, shape: any): Promise<{ value?: any; error?: string }> {
@@ -156,11 +265,23 @@ async function ask(system: string, user: string, shape: any): Promise<{ value?: 
   }
 }
 
-const AGENTS: Record<string, (db: any, body: any) => Promise<any>> = { front_desk: frontDesk, inventory, manager }
+const AGENTS: Record<string, (db: any, body: any) => Promise<any>> = { front_desk: frontDesk, inventory, manager, payments, credit_desk: creditDesk }
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+  const body = await req.json().catch(() => null)
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+
+  // The morning timer may ask for the manager briefing and nothing else.
+  const cronKey = req.headers.get('x-cron-key')
+  if (cronKey) {
+    const { data: cron } = await db.from('integrations').select('data').eq('name', 'cron').maybeSingle()
+    if (!cron?.data?.key || cronKey !== cron.data.key || body?.agent !== 'manager') return json({ error: 'forbidden' }, 403)
+    const out = await manager(db, { who: 'Morning schedule' })
+    return json(out.error ? out : { ok: true }, out.error ? 502 : 200)
+  }
+
   // Staff only: check the caller's own sign-in against the staff list before doing anything.
   const auth = req.headers.get('Authorization') ?? ''
   const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } })
@@ -168,10 +289,8 @@ Deno.serve(async (req) => {
   if (isStaff !== true) return json({ error: 'staff_only' }, 403)
   const { data: me } = await caller.auth.getUser()
 
-  const body = await req.json().catch(() => null)
   const run = body && AGENTS[body.agent]
   if (!run) return json({ error: 'unknown_agent' }, 400)
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const out = await run(db, { ...body, who: me?.user?.email ?? 'staff' })
   return json(out, out.error ? 502 : 200)
 })
