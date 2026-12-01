@@ -153,6 +153,47 @@ export async function decodeVin(vin) {
   return Object.fromEntries(Object.entries(out).filter(([, val]) => val))
 }
 
+/** Draw an image at most `max` pixels wide and return it as a WebP file. Never enlarges. */
+async function sized(bitmap, max, quality) {
+  const w = Math.min(bitmap.width, max), h = Math.round(bitmap.height * (w / bitmap.width))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h)
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', quality))
+  return { blob, w }
+}
+
+/**
+ * Upload a listing photo the way the migrated ones are stored: a standard copy (1536 wide), a
+ * thumbnail (768) and, when the original is big enough, a high-resolution copy (up to 2560), with
+ * the original's size recorded. That is what lets a photo be offered sharp on large screens and
+ * chosen for the home banner. Falls back to uploading the file as it is if the browser cannot
+ * read it (some phone formats).
+ */
+export async function uploadPhoto(stock, file) {
+  if (DEMO) return uploadFile('photos', stock, file)
+  let bitmap
+  try { bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }) } catch { return uploadFile('photos', stock, file) }
+  const stem = `${Date.now()}-${file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-50)}`
+  const put = async (name, blob) => {
+    const path = `${stock}/${name}`
+    const { error } = await supabase.storage.from('photos').upload(path, blob, { upsert: false, contentType: 'image/webp', cacheControl: '31536000' })
+    if (error) throw error
+    return supabase.storage.from('photos').getPublicUrl(path).data.publicUrl
+  }
+  const out = { w: bitmap.width, h: bitmap.height }
+  out.url = await put(`${stem}.webp`, (await sized(bitmap, 1536, 0.84)).blob)
+  out.thumb = await put(`${stem}-thumb.webp`, (await sized(bitmap, 768, 0.8)).blob)
+  if (bitmap.width >= 1300) {
+    const big = await sized(bitmap, 2560, 0.88)
+    out.large = await put(`${stem}-large.webp`, big.blob)
+    out.lw = big.w
+  }
+  bitmap.close?.()
+  return out
+}
+
 /** Upload a file and return a reference to store on the vehicle. */
 export async function uploadFile(bucket, vehicleId, file) {
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, '-')
@@ -379,7 +420,13 @@ export const sharpUrl = (p) => (typeof p === 'string' ? p : p?.large || p?.url)
  * pixels wide. Null when the car has none, so it stays off the banner instead of showing soft.
  * (The banner is about 1900 pixels wide on a desktop; the 782 pixel portrait that prompted this was unusable.)
  */
-export const bannerPhoto = (v) => (v.photos ?? []).find((p) => p?.large && (p.lw ?? 0) >= 1400 && p.w > p.h) ?? null
+const fitsBanner = (p) => !!p?.large && (p.lw ?? 0) >= 1400 && p.w > p.h
+export const bannerPhoto = (v) => {
+  const photos = v.photos ?? []
+  // Staff can pick the banner photo in the listing editor; otherwise the first one that fits is used.
+  return photos.find((p) => p?.banner && fitsBanner(p)) ?? photos.find(fitsBanner) ?? null
+}
+export const canBeBanner = fitsBanner
 
 export const money = (n) =>
   n == null ? '' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)

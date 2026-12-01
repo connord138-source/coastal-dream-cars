@@ -1,7 +1,7 @@
 // CRM tools around the core screens: sending email, email templates, duplicate customers and reports.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CLOSED, fullName, listCustomers, listOpportunities, listTemplates, mergeCustomers, removeTemplate, saveTemplate, sendCustomerEmail } from '../../lib/crm'
+import { CLOSED, fullName, insertCustomers, insertOpportunities, listAppraisals, listCustomers, listOpportunities, listTemplates, mergeCustomers, removeTemplate, saveTemplate, sendCustomerEmail } from '../../lib/crm'
 import { money } from '../../lib/store'
 
 /** {{first_name}} and {{vehicle}} in a template become this customer's details. With no car on the lead, {{vehicle}} reads "car", so write "the {{vehicle}}". */
@@ -194,6 +194,192 @@ export function Reports() {
             <Bars title="Cars asked about most" rows={tally(inRange.filter((o) => o.vehicle_id), (o) => o.vehicle_name).slice(0, 8)} />
             <Bars title="Why leads were lost" rows={tally(inRange.filter((o) => o.status === 'Lost'), (o) => o.lost_reason)} />
           </div>
+        </>
+      )}
+    </>
+  )
+}
+
+/* ---------- import customers from a DealerCenter (or any) CSV ---------- */
+
+function parseCsv(text) {
+  const lines = []
+  let cur = '', row = [], quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++ } else quoted = false } else cur += c }
+    else if (c === '"') quoted = true
+    else if (c === ',') { row.push(cur); cur = '' }
+    else if (c === '\n') { row.push(cur); lines.push(row); row = []; cur = '' }
+    else if (c !== '\r') cur += c
+  }
+  if (cur !== '' || row.length) { row.push(cur); lines.push(row) }
+  const head = (lines[0] ?? []).map((h) => h.replace(/^\uFEFF/, '').trim())
+  return { head, rows: lines.slice(1).filter((r) => r.some((c) => c.trim())).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()]))) }
+}
+// What we store, and the column names DealerCenter and similar exports use for it.
+const FIELDS = [
+  ['full_name', 'Full name', ['name', 'customer name', 'full name', 'contact name', 'customer']],
+  ['first_name', 'First name', ['first name', 'first', 'firstname', 'customer first']],
+  ['last_name', 'Last name', ['last name', 'lastname', 'customer last']],
+  ['email', 'Email', ['email', 'emailaddress', 'email address', 'email 1']],
+  ['phone', 'Phone', ['phone', 'phone number', 'mobile', 'cell', 'cell phone', 'home phone', 'primary phone']],
+  ['street_address', 'Street address', ['address', 'street', 'street address', 'address 1', 'mailing address']],
+  ['city', 'City', ['city']], ['state', 'State', ['state', 'st']], ['zip', 'Zip', ['zip', 'zip code', 'postal code']],
+  ['dealercenter_id', 'DealerCenter customer number', ['customer id', 'dealercenter id', 'cust id', 'customer #', 'id']],
+  ['source_detail', 'Lead source', ['lead source', 'source', 'lead origin']],
+  ['year', 'Car year', ['year']], ['make', 'Car make', ['make']], ['model', 'Car model', ['model']],
+]
+const norm = (h) => h.toLowerCase().replace(/[\s_-]/g, '')
+const guess = (head) => Object.fromEntries(FIELDS.map(([key, , names]) => [key, head.find((h) => names.some((n) => norm(n) === norm(h))) ?? '']))
+const digits = (p) => String(p ?? '').replace(/\D/g, '').slice(-10)
+
+export function Imports({ who }) {
+  const [file, setFile] = useState(null)       // { name, head, rows }
+  const [map, setMap] = useState({})
+  const [leads, setLeads] = useState(false)
+  const [state, setState] = useState(null)     // null | 'busy' | { added, skipped, empty, leads } | an error message
+  const read = async (f) => {
+    if (!f) return
+    const parsed = parseCsv(await f.text())
+    setFile({ name: f.name, ...parsed })
+    setMap(guess(parsed.head))
+    setState(null)
+  }
+  const cell = (row, key) => (map[key] ? row[map[key]] ?? '' : '')
+  const run = async () => {
+    setState('busy')
+    try {
+      const existing = await listCustomers()
+      const emails = new Set(existing.map((c) => c.normalized_email).filter(Boolean))
+      const phones = new Set(existing.map((c) => c.normalized_phone).filter(Boolean))
+      const ids = new Set(existing.map((c) => c.dealercenter_id).filter(Boolean))
+      const fresh = []
+      let skipped = 0, empty = 0
+      for (const row of file.rows) {
+        const full = cell(row, 'full_name')
+        const first = cell(row, 'first_name') || full.split(/\s+/)[0] || ''
+        const last = cell(row, 'last_name') || full.split(/\s+/).slice(1).join(' ')
+        const email = cell(row, 'email').toLowerCase(), phone = cell(row, 'phone'), dc = cell(row, 'dealercenter_id')
+        if (!first && !last && !email && !phone) { empty++; continue }
+        // The same person is anyone already here, or earlier in this file, with the same email, phone or DealerCenter number.
+        if ((email && emails.has(email)) || (digits(phone).length === 10 && phones.has(digits(phone))) || (dc && ids.has(dc))) { skipped++; continue }
+        if (email) emails.add(email)
+        if (digits(phone).length === 10) phones.add(digits(phone))
+        if (dc) ids.add(dc)
+        fresh.push({
+          customer: { first_name: first || 'Unknown', last_name: last || null, primary_email: email || null, primary_phone: phone || null, street_address: cell(row, 'street_address') || null, city: cell(row, 'city') || null, state: cell(row, 'state') || null, zip: cell(row, 'zip') || null, dealercenter_id: dc || null, lead_source: 'DealerCenter Import', source_detail: cell(row, 'source_detail') || file.name },
+          car: [cell(row, 'year'), cell(row, 'make'), cell(row, 'model')].filter(Boolean).join(' '),
+        })
+      }
+      let made = 0
+      for (let i = 0; i < fresh.length; i += 100) {
+        const batch = fresh.slice(i, i + 100)
+        const saved = await insertCustomers(batch.map((f) => f.customer))
+        if (leads) {
+          await insertOpportunities(saved.map((c, n) => ({ customer_id: c.id, opportunity_type: 'Vehicle Purchase', lead_source: 'DealerCenter Import', source_detail: batch[n].customer.source_detail, vehicle_name: batch[n].car || null, original_message: `Imported from ${file.name} by ${who?.name ?? 'staff'}.` })))
+          made += saved.length
+        }
+      }
+      setState({ added: fresh.length, skipped, empty, leads: made })
+    } catch (e) {
+      setState(e.message)
+    }
+  }
+  return (
+    <>
+      <div className="section-head"><h1>Import customers</h1></div>
+      <p className="quiet" style={{ maxWidth: '44rem' }}>Bring customers in from a DealerCenter export, or any spreadsheet saved as CSV. Anyone already in the CRM with the same email, phone or DealerCenter number is skipped, so a file can be imported twice without making duplicates. The file is read in your browser.</p>
+      <label className="drop" style={{ maxWidth: '44rem', marginTop: '1.5rem' }}>
+        <input type="file" accept=".csv,text/csv" onChange={(e) => read(e.target.files[0])} />
+        <b>{file ? file.name : 'Choose a CSV file'}</b>
+        <span className="small quiet">{file ? `${file.rows.length} rows, ${file.head.length} columns` : 'The first row must be the column names.'}</span>
+      </label>
+      {file && file.rows.length > 0 && (
+        <section className="panel form" style={{ maxWidth: '56rem', marginTop: '1.5rem' }}>
+          <h2>Match the columns</h2>
+          <p className="small quiet">We matched what we could by name. Check each one; leave a field on "Not in this file" to skip it.</p>
+          <div className="import-map">
+            {FIELDS.map(([key, label]) => (
+              <label className="field" key={key}><span>{label}</span>
+                <select value={map[key] ?? ''} onChange={(e) => setMap({ ...map, [key]: e.target.value })}><option value="">Not in this file</option>{file.head.map((h) => <option key={h}>{h}</option>)}</select>
+                <small>{map[key] ? `e.g. ${file.rows.find((r) => r[map[key]])?.[map[key]] ?? 'empty'}` : ' '}</small>
+              </label>
+            ))}
+          </div>
+          <label className="agree"><input type="checkbox" checked={leads} onChange={(e) => setLeads(e.target.checked)} /><span>Also open a lead for each new customer, so they show in Leads and the Pipeline</span></label>
+          {state && typeof state === 'object' && <p className="notice" role="status">{state.added} added, {state.skipped} already here, {state.empty} rows with no name or contact{state.leads ? `, ${state.leads} leads opened` : ''}.</p>}
+          {typeof state === 'string' && state !== 'busy' && <p className="notice err" role="alert">{state}</p>}
+          <div><button className="btn" disabled={state === 'busy' || (!map.full_name && !map.first_name && !map.email && !map.phone)} onClick={run}>{state === 'busy' ? 'Importing' : `Import ${file.rows.length} rows`}</button></div>
+        </section>
+      )}
+    </>
+  )
+}
+
+/* ---------- appraisal analytics ---------- */
+
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null)
+
+export function AppraisalAnalytics() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  useEffect(() => { listAppraisals().then(setData).catch((e) => setError(e.message)) }, [])
+  const reqs = data?.requests ?? []
+  const priced = reqs.filter((r) => r.valuation?.customer?.show)
+  const market = reqs.map((r) => Number(r.valuation?.staff?.market_value)).filter((n) => n > 0)
+  const shown = priced.map((r) => Number(r.valuation.customer.amount)).filter((n) => n > 0)
+  const plan = { trade_in: 'Trade in', sell: 'Sell to us', consign: 'Consign' }
+  const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return (
+    <>
+      <div className="section-head"><h1>Appraisals</h1></div>
+      <p className="quiet" style={{ maxWidth: '44rem' }}>Every "Value your car" request on this site and what SpecScan answered, followed by the appraisal requests carried over from the old site.</p>
+      {error && <p className="notice err">{error}</p>}
+      {data && (
+        <>
+          <dl className="report-top">
+            <div><dt className="hud">Requests</dt><dd>{reqs.length}</dd></div>
+            <div><dt className="hud">Given an estimate</dt><dd>{priced.length}</dd></div>
+            <div><dt className="hud">Valued by hand</dt><dd>{reqs.length - priced.length}</dd></div>
+            <div><dt className="hud">Average estimate shown</dt><dd>{shown.length ? money(Math.round(mean(shown))) : 'n/a'}</dd></div>
+            <div><dt className="hud">Average market value</dt><dd>{market.length ? money(Math.round(mean(market))) : 'n/a'}</dd></div>
+          </dl>
+          <div className="report-grid">
+            <Bars title="What they wanted to do" rows={tally(reqs, (r) => plan[r.valuation?.plan] ?? r.valuation?.plan)} />
+            <Bars title="Condition they reported" rows={tally(reqs, (r) => r.valuation?.condition)} />
+            <Bars title="Makes" rows={tally(reqs.filter((r) => r.valuation?.vehicle?.make), (r) => r.valuation.vehicle.make).slice(0, 8)} />
+            <Bars title="Why no estimate was shown" rows={tally(reqs.filter((r) => !r.valuation?.customer?.show), (r) => r.valuation?.reason ?? r.valuation?.staff?.estimates?.[r.valuation?.plan]?.reason ?? 'Not recorded')} />
+          </div>
+          <h2 style={{ marginTop: '2.5rem' }}>Requests</h2>
+          {!reqs.length && <p className="quiet">None yet.</p>}
+          {reqs.length > 0 && (
+            <div className="table-scroll"><table className="table">
+              <thead><tr><th>Date</th><th>Customer</th><th>Car</th><th>Plan</th><th>Estimate shown</th><th>Market value</th></tr></thead>
+              <tbody>{reqs.map((r) => (
+                <tr key={r.id}>
+                  <td>{day(r.created_at)}</td>
+                  <td>{r.customer_id ? <Link to={`/admin/crm/customers/${r.customer_id}`}>{r.name}</Link> : r.name}</td>
+                  <td>{[r.valuation?.vehicle?.year, r.valuation?.vehicle?.make, r.valuation?.vehicle?.model].filter(Boolean).join(' ') || r.vehicle}</td>
+                  <td>{plan[r.valuation?.plan] ?? ''}</td>
+                  <td>{r.valuation?.customer?.show ? money(r.valuation.customer.amount) : 'By hand'}</td>
+                  <td>{r.valuation?.staff?.market_value ? money(r.valuation.staff.market_value) : ''}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+          <h2 style={{ marginTop: '2.5rem' }}>From the old site ({data.legacy.length})</h2>
+          {data.legacy.length > 0 && (
+            <div className="table-scroll"><table className="table">
+              <thead><tr><th>Date</th><th>Customer</th><th>Car</th><th>Mileage</th><th>Condition</th><th>Wants to sell</th><th>Status</th></tr></thead>
+              <tbody>{data.legacy.map(({ legacy_id, created_at, data: d }) => (
+                <tr key={legacy_id}>
+                  <td>{day(created_at)}</td><td>{[d.first_name, d.last_name].filter(Boolean).join(' ')}</td><td>{[d.year, d.make, d.model, d.trim].filter(Boolean).join(' ')}</td>
+                  <td>{d.mileage ? Number(d.mileage).toLocaleString('en-US') : ''}</td><td>{d.condition ?? ''}</td><td>{d.selling_timeframe ?? ''}</td><td>{d.appraisal_status ?? d.status ?? ''}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
         </>
       )}
     </>

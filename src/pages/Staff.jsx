@@ -8,13 +8,13 @@ import Payments from './admin/Payments'
 import { AdminDeposits } from './Deposits'
 import { AdminCreditApps } from './Credit'
 import { AdminDetailing } from './Detailing'
-import { Duplicates, EmailTemplates, Reports } from './admin/CrmTools'
+import { AppraisalAnalytics, Duplicates, EmailTemplates, Imports, Reports } from './admin/CrmTools'
 import Photo from '../components/Photo'
 import Walkthrough from '../components/Walk3D'
 import { DEFAULT_TRANSFORM, TEST_SCAN } from '../lib/scan'
 import {
   changePassword, decodeVin, DEMO, deleteVehicle, runAgent, getCost, getSession, getVehicle, listInquiries, listVehicles, money, resetDemo,
-  saveCost, saveVehicle, signIn, signOut, title, uploadFile,
+  canBeBanner, saveCost, saveVehicle, signIn, signOut, title, uploadFile, uploadPhoto,
 } from '../lib/store'
 
 const today = () => new Date().toLocaleDateString('en-CA')
@@ -361,7 +361,7 @@ function Editor() {
     setError(null)
     try {
       const refs = []
-      for (const f of files) refs.push(await uploadFile('photos', v.stock, f))
+      for (const f of files) refs.push(await uploadPhoto(v.stock, f))
       set((cur) => ({ ...cur, photos: [...(cur.photos ?? []), ...refs] }))
     } catch (e) {
       setError(`Some photos did not upload (${e.message}). Try those again.`)
@@ -472,14 +472,16 @@ function Editor() {
           <label className="drop">
             <input type="file" accept="image/*" multiple disabled={!!busy} onChange={(e) => addPhotos([...e.target.files])} />
             <b>Add photos</b>
-            <span className="small quiet">Choose as many as you like. The first photo is the cover.</span>
+            <span className="small quiet">Choose as many as you like. The first photo is the cover. Upload the full-size originals: wide photos at least 1400 pixels across can be picked for the home banner.</span>
           </label>
           <div className="photo-grid">
             {(v.photos ?? []).map((p, i) => (
               <figure key={typeof p === 'string' ? p : p.url}>
                 <Photo photo={p} size="thumb" alt={`Photo ${i + 1}`} />
                 {i === 0 && <span className="cover">Cover</span>}
+                {p?.banner && <span className="cover banner">Banner</span>}
                 <figcaption>
+                  {canBeBanner(p) && !p.banner && <button type="button" className="btn sm ghost" onClick={() => set({ ...v, photos: v.photos.map((x, n) => (typeof x === 'object' ? { ...x, banner: n === i } : x)) })} aria-label={`Use photo ${i + 1} on the home banner`}>Banner</button>}
                   <button type="button" className="btn sm ghost" disabled={i === 0} onClick={() => movePhoto(i, -1)} aria-label={`Move photo ${i + 1} earlier`}>Earlier</button>
                   <button type="button" className="btn sm ghost" disabled={i === v.photos.length - 1} onClick={() => movePhoto(i, 1)} aria-label={`Move photo ${i + 1} later`}>Later</button>
                   <button type="button" className="btn sm danger" onClick={() => set({ ...v, photos: v.photos.filter((_, n) => n !== i) })} aria-label={`Remove photo ${i + 1}`}>Remove</button>
@@ -686,8 +688,10 @@ export default function Staff() {
             <NavLink className={item} to="/admin/crm/customers">Customers</NavLink>
             <NavLink className={item} to="/admin/crm/tasks">Tasks</NavLink>
             <NavLink className={item} to="/admin/crm/reports">Reports</NavLink>
+            <NavLink className={item} to="/admin/crm/appraisals">Appraisals</NavLink>
             <NavLink className={item} to="/admin/crm/email-templates">Email templates</NavLink>
             <NavLink className={item} to="/admin/crm/duplicates">Duplicates</NavLink>
+            <NavLink className={item} to="/admin/crm/imports">Import</NavLink>
             <NavLink className={item} to="/admin/appointments">Appointments</NavLink>
             <NavLink className={item} to="/admin/deposits">Deposits and offers</NavLink>
             <NavLink className={item} to="/admin/credit-apps">Credit applications</NavLink>
@@ -714,6 +718,8 @@ export default function Staff() {
             <Route path="crm/customers/:id" element={crm(<CustomerDetail who={who} />)} />
             <Route path="crm/tasks" element={crm(<Tasks who={who} />)} />
             <Route path="crm/reports" element={crm(<Reports />)} />
+            <Route path="crm/appraisals" element={crm(<AppraisalAnalytics />)} />
+            <Route path="crm/imports" element={crm(<Imports who={who} />)} />
             <Route path="crm/email-templates" element={crm(<EmailTemplates />)} />
             <Route path="crm/duplicates" element={crm(<Duplicates />)} />
             <Route path="detailing" element={crm(<AdminDetailing />)} />

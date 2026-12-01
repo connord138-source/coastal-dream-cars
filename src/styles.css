@@ -872,3 +872,8 @@ button.check:hover { border-color: var(--neon-hi); background: rgba(0, 104, 252,
 .report dd { margin: 0; display: flex; align-items: center; gap: 0.6rem; }
 .report dd span { height: 0.5rem; min-width: 2px; border-radius: 999px; background: var(--neon); }
 .report dd b { font-family: var(--mono); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+.photo-grid .cover.banner { left: auto; right: 0.4rem; background: var(--neon); color: #fff; }
+
+.import-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+.import-map small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

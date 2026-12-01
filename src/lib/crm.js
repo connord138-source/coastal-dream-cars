@@ -115,3 +115,16 @@ export const saveTemplate = async ({ id, name, subject, body }) =>
 export const removeTemplate = async (id) => ok(await supabase.from('email_templates').delete().eq('id', id))
 /** Fold `dropId` into `keepId`. Leads, activity, tasks and vehicles move across; the duplicate is removed. */
 export const mergeCustomers = async (keepId, dropId) => ok(await supabase.rpc('merge_customers', { p_keep: keepId, p_drop: dropId }))
+
+/* ---------- imports and appraisal analytics ---------- */
+
+export const insertCustomers = async (rows) => ok(await supabase.from('customers').insert(rows).select('id, first_name, last_name'))
+export const insertOpportunities = async (rows) => ok(await supabase.from('opportunities').insert(rows).select('id'))
+/** Every valuation request made on this site, with what SpecScan answered, plus the old site's appraisal requests. */
+export async function listAppraisals() {
+  const [mine, old] = await Promise.all([
+    supabase.from('inquiries').select('id, created_at, name, vehicle, valuation, customer_id').not('valuation', 'is', null).order('created_at', { ascending: false }).limit(500),
+    supabase.from('legacy_records').select('legacy_id, created_at, data').eq('kind', 'AppraisalRequest').order('created_at', { ascending: false }),
+  ])
+  return { requests: ok(mine), legacy: ok(old) }
+}
