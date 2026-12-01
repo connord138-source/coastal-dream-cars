@@ -8,29 +8,53 @@ const KEY = 'sb_publishable_DbvFitJmxse9Uz80uVKSkg_yIzM6Quy' // the public brows
 const CRAWLER = /facebookexternalhit|facebot|twitterbot|slackbot|linkedinbot|whatsapp|telegrambot|discordbot|pinterest|skypeuripreview|redditbot|applebot|googlebot|bingbot|duckduckbot|embedly|vkshare|iframely/i
 const CAR_PAGE = /^\/inventory\/([^/]+)\/?$/
 const SAFE_REF = /^[A-Za-z0-9._-]{1,120}$/
+const KEEP = 300 // seconds a looked-up car is reused, where the address has a cache (not on workers.dev)
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const dollars = (n) => '$' + Number(n).toLocaleString('en-US')
 
-async function car(ref) {
-  if (!SAFE_REF.test(ref)) return null
+// Returns { car } or { why } when there is nothing to show. The lookup is tried twice: now and
+// then the first call from a cold start is slow, and a crawler only asks once.
+async function find(ref, ctx) {
+  if (!SAFE_REF.test(ref)) return { why: 'bad-ref' }
+  const kept = new Request('https://link-preview.invalid/car/' + ref)
+  const hit = await caches.default.match(kept).catch(() => null)
+  if (hit) return { car: await hit.json() }
   const q = 'or=(slug.eq.' + ref + ',id.eq.' + ref + ',legacy_id.eq.' + ref + ')&status=neq.draft&select=slug,year,make,model,trim,price,mileage,exterior,description,photos,status&limit=1'
-  const res = await fetch(SUPABASE + '/rest/v1/vehicles?' + q, { headers: { apikey: KEY }, signal: AbortSignal.timeout(2500) })
-  if (!res.ok) return null
-  const rows = await res.json()
-  return rows[0] ?? null
+  let why = 'lookup-failed'
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(SUPABASE + '/rest/v1/vehicles?' + q, { headers: { apikey: KEY }, signal: AbortSignal.timeout(3000) })
+      if (!res.ok) { why = 'lookup-' + res.status; continue }
+      const car = (await res.json())[0] ?? null
+      if (!car) return { why: 'not-listed' }
+      ctx.waitUntil(caches.default.put(kept, new Response(JSON.stringify(car), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + KEEP } })).catch(() => {}))
+      return { car }
+    } catch (e) {
+      why = 'lookup-' + (e?.name ?? 'error')
+    }
+  }
+  return { why }
+}
+
+// A crawler's answer says what happened in a header, so a missing preview can be traced.
+const marked = (response, note) => {
+  const out = new Response(response.body, response)
+  out.headers.set('x-link-preview', note)
+  return out
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const page = await env.ASSETS.fetch(request)
     const url = new URL(request.url)
     const ref = (url.pathname.match(CAR_PAGE) ?? [])[1]
     const html = (page.headers.get('content-type') ?? '').includes('text/html')
     if (!ref || request.method !== 'GET' || !html || !CRAWLER.test(request.headers.get('user-agent') ?? '')) return page
-    let v = null
-    try { v = await car(decodeURIComponent(ref)) } catch { /* the plain page is a fine fallback */ }
-    if (!v) return page
+    let found
+    try { found = await find(decodeURIComponent(ref), ctx) } catch (e) { found = { why: 'error-' + (e?.name ?? 'unknown') } }
+    const v = found.car
+    if (!v) return marked(page, found.why) // the plain page is a fine fallback
 
     const name = [v.year, v.make, v.model, v.trim].filter(Boolean).join(' ')
     const price = v.status === 'sold' ? 'Sold' : v.price ? dollars(v.price) : ''
@@ -50,10 +74,10 @@ export default {
         ? [meta('property', 'og:image', image), meta('property', 'og:image:alt', name), meta('name', 'twitter:card', 'summary_large_image'), meta('name', 'twitter:image', image)]
         : [meta('name', 'twitter:card', 'summary')]),
     ].join('\n    ')
-    return new HTMLRewriter()
+    return marked(new HTMLRewriter()
       .on('title', { element(el) { el.setInnerContent(title + ' | Coastal Dream Cars') } })
       .on('meta[name="description"]', { element(el) { el.setAttribute('content', about) } })
       .on('head', { element(el) { el.append('\n    ' + tags + '\n  ', { html: true }) } })
-      .transform(page)
+      .transform(page), 'car')
   },
 }
