@@ -23,7 +23,8 @@ export default function LeadOffer() {
     // On the home page it also waits until the banner has scrolled away, so it never sits on the headline.
     const clear = () => pathname !== '/' || window.scrollY > window.innerHeight * 0.6
     let due = false
-    const show = () => { if (due && clear()) setOpen(true) }
+    // Checked again each time: once it has been closed or sent, a later scroll must not bring it back.
+    const show = () => { if (due && !seen() && clear()) setOpen(true) }
     const t = setTimeout(() => { due = true; show() }, WAIT)
     window.addEventListener('scroll', show, { passive: true })
     return () => { clearTimeout(t); window.removeEventListener('scroll', show) }
